@@ -1,0 +1,44 @@
+[package]
+name = "data_engine"
+version = "0.1.0"
+edition = "2021"
+description = "高性能数据处理引擎 - 用于事件处理、数据分析和数据管道"
+license = "MIT"
+
+[lib]
+name = "data_engine"
+crate-type = ["cdylib", "lib"]
+
+[dependencies]
+pyo3 = { version = "0.20.0", features = ["extension-module", "abi3-py311"] }
+tokio = { version = "1.35.1", features = ["full"] }
+serde = { version = "1.0.195", features = ["derive"] }
+serde_json = "1.0.111"
+chrono = { version = "0.4.31", features = ["serde"] }
+uuid = { version = "1.6.1", features = ["v4", "serde"] }
+hashbrown = "0.14.3"
+rayon = "1.8.0"
+dashmap = "5.5.3"
+tracing = "0.1.40"
+tracing-subscriber = { version = "0.3.18", features = ["env-filter"] }
+thiserror = "1.0.56"
+anyhow = "1.0.79"
+flate2 = "1.0.28"
+lz4 = "1.24.0"
+rmp-serde = "1.1.2"
+smallvec = "1.13.1"
+ahash = "0.8.7"
+
+[dev-dependencies]
+criterion = { version = "0.5.1", features = ["html_reports"] }
+proptest = "1.4.0"
+tokio-test = "0.4.3"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+
+[profile.dev]
+opt-level = 1
