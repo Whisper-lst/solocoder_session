@@ -20,7 +20,6 @@ class App {
       startBtn.addEventListener('click', () => this.showSetupModal());
     }
 
-    // 监听导航链接
     document.addEventListener('click', (e) => {
       const target = e.target as HTMLElement;
       if (target.classList.contains('nav-link')) {
@@ -41,6 +40,66 @@ class App {
     this.renderIntegrationsList();
   }
 
+  private validateEmail(email: string): boolean {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    return emailRegex.test(email);
+  }
+
+  private validateSlug(slug: string): boolean {
+    const slugRegex = /^[a-zA-Z0-9_-]+$/;
+    return slugRegex.test(slug);
+  }
+
+  private validateTimeRange(startTime: string, endTime: string): boolean {
+    if (!startTime || !endTime) return false;
+    const [startHour, startMin] = startTime.split(':').map(Number);
+    const [endHour, endMin] = endTime.split(':').map(Number);
+    const startTotal = startHour * 60 + startMin;
+    const endTotal = endHour * 60 + endMin;
+    return startTotal < endTotal;
+  }
+
+  private showError(formGroup: HTMLElement, message: string): void {
+    formGroup.classList.add('has-error');
+    formGroup.classList.remove('has-success');
+    
+    let errorElement = formGroup.querySelector('.form-error') as HTMLElement;
+    if (!errorElement) {
+      errorElement = document.createElement('div');
+      errorElement.className = 'form-error';
+      formGroup.appendChild(errorElement);
+    }
+    errorElement.textContent = message;
+  }
+
+  private showSuccess(formGroup: HTMLElement, message?: string): void {
+    formGroup.classList.remove('has-error');
+    formGroup.classList.add('has-success');
+    
+    const errorElement = formGroup.querySelector('.form-error');
+    if (errorElement) {
+      errorElement.remove();
+    }
+
+    if (message) {
+      let successElement = formGroup.querySelector('.form-success') as HTMLElement;
+      if (!successElement) {
+        successElement = document.createElement('div');
+        successElement.className = 'form-success';
+        formGroup.appendChild(successElement);
+      }
+      successElement.textContent = message;
+    }
+  }
+
+  private clearValidation(formGroup: HTMLElement): void {
+    formGroup.classList.remove('has-error', 'has-success');
+    const errorElement = formGroup.querySelector('.form-error');
+    const successElement = formGroup.querySelector('.form-success');
+    if (errorElement) errorElement.remove();
+    if (successElement) successElement.remove();
+  }
+
   private showSetupModal(): void {
     const modal = this.createModal('设置您的日程安排平台');
     const content = modal.querySelector('.modal-content') as HTMLElement;
@@ -50,22 +109,25 @@ class App {
         <h3 class="modal-title">欢迎使用日程安排平台</h3>
         <p class="modal-description">请填写以下信息开始使用</p>
         
-        <div class="form-group">
-          <label class="form-label" for="user-name">您的姓名</label>
+        <div class="form-group" id="name-group">
+          <label class="form-label" for="user-name">您的姓名<span class="form-required">*</span></label>
           <input type="text" id="user-name" class="form-input" placeholder="请输入您的姓名">
+          <p class="form-hint">至少 2 个字符</p>
         </div>
         
-        <div class="form-group">
-          <label class="form-label" for="user-email">电子邮箱</label>
+        <div class="form-group" id="email-group">
+          <label class="form-label" for="user-email">电子邮箱<span class="form-required">*</span></label>
           <input type="email" id="user-email" class="form-input" placeholder="请输入您的邮箱">
+          <p class="form-hint">例如：example@email.com</p>
         </div>
         
-        <div class="form-group">
+        <div class="form-group" id="slug-group">
           <label class="form-label" for="user-slug">个性化链接</label>
-          <div style="display: flex; align-items: center; gap: 0.5rem;">
-            <span style="color: #6b7280;">schedule-platform.com/</span>
+          <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
+            <span style="color: #6b7280; white-space: nowrap;">schedule-platform.com/</span>
             <input type="text" id="user-slug" class="form-input" style="flex: 1;" placeholder="your-name">
           </div>
+          <p class="form-hint">只能包含字母、数字、连字符(-)和下划线(_)</p>
         </div>
         
         <div style="display: flex; gap: 1rem; margin-top: 2rem;">
@@ -75,22 +137,74 @@ class App {
       </div>
     `;
 
+    const nameInput = document.getElementById('user-name') as HTMLInputElement;
+    const emailInput = document.getElementById('user-email') as HTMLInputElement;
+    const slugInput = document.getElementById('user-slug') as HTMLInputElement;
+    const nameGroup = document.getElementById('name-group') as HTMLElement;
+    const emailGroup = document.getElementById('email-group') as HTMLElement;
+    const slugGroup = document.getElementById('slug-group') as HTMLElement;
+
+    nameInput.addEventListener('input', () => {
+      if (nameInput.value.trim().length >= 2) {
+        this.showSuccess(nameGroup);
+      } else {
+        this.clearValidation(nameGroup);
+      }
+    });
+
+    emailInput.addEventListener('input', () => {
+      if (this.validateEmail(emailInput.value.trim())) {
+        this.showSuccess(emailGroup);
+      } else {
+        this.clearValidation(emailGroup);
+      }
+    });
+
+    slugInput.addEventListener('input', () => {
+      const value = slugInput.value.trim();
+      if (!value || this.validateSlug(value)) {
+        this.showSuccess(slugGroup);
+      } else {
+        this.showError(slugGroup, '链接只能包含字母、数字、连字符(-)和下划线(_)');
+      }
+    });
+
     const cancelBtn = content.querySelector('#cancel-setup') as HTMLButtonElement;
     const saveBtn = content.querySelector('#save-profile') as HTMLButtonElement;
 
     cancelBtn.addEventListener('click', () => this.closeModal(modal));
     saveBtn.addEventListener('click', () => {
-      const name = (document.getElementById('user-name') as HTMLInputElement).value.trim();
-      const email = (document.getElementById('user-email') as HTMLInputElement).value.trim();
-      let slug = (document.getElementById('user-slug') as HTMLInputElement).value.trim();
+      const name = nameInput.value.trim();
+      const email = emailInput.value.trim();
+      let slug = slugInput.value.trim();
 
-      if (!name || !email) {
-        alert('请填写所有必填字段');
-        return;
+      let isValid = true;
+
+      if (name.length < 2) {
+        this.showError(nameGroup, '姓名至少需要 2 个字符');
+        isValid = false;
+      } else {
+        this.showSuccess(nameGroup);
       }
 
+      if (!this.validateEmail(email)) {
+        this.showError(emailGroup, '请输入有效的邮箱地址');
+        isValid = false;
+      } else {
+        this.showSuccess(emailGroup);
+      }
+
+      if (slug && !this.validateSlug(slug)) {
+        this.showError(slugGroup, '链接只能包含字母、数字、连字符(-)和下划线(_)');
+        isValid = false;
+      } else if (slug) {
+        this.showSuccess(slugGroup);
+      }
+
+      if (!isValid) return;
+
       if (!slug) {
-        slug = name.toLowerCase().replace(/\s+/g, '-');
+        slug = name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-zA-Z0-9_-]/g, '');
       }
 
       scheduleService.initializeUserProfile(name, email, slug);
@@ -101,39 +215,43 @@ class App {
     modal.classList.add('active');
   }
 
-  private showCreateScheduleModal(): void {
-    const modal = this.createModal('创建您的第一个日程');
+  private showCreateScheduleModal(scheduleToEdit?: Schedule): void {
+    const isEdit = !!scheduleToEdit;
+    const modal = this.createModal(isEdit ? '编辑日程安排' : '创建新的日程安排');
     const content = modal.querySelector('.modal-content') as HTMLElement;
+
+    const daysConfig = scheduleToEdit ? scheduleToEdit.daysOfWeek : WEEK_DAYS;
 
     content.innerHTML += `
       <div class="schedule-form">
-        <h3 class="modal-title">创建新的日程安排</h3>
+        <h3 class="modal-title">${isEdit ? '编辑日程安排' : '创建新的日程安排'}</h3>
         
-        <div class="form-group">
-          <label class="form-label" for="schedule-name">日程名称</label>
-          <input type="text" id="schedule-name" class="form-input" placeholder="例如：30分钟会议">
+        <div class="form-group" id="schedule-name-group">
+          <label class="form-label" for="schedule-name">日程名称<span class="form-required">*</span></label>
+          <input type="text" id="schedule-name" class="form-input" placeholder="例如：30分钟会议" value="${scheduleToEdit?.name || ''}">
+          <p class="form-hint">请输入日程名称</p>
         </div>
         
-        <div class="form-group">
+        <div class="form-group" id="schedule-description-group">
           <label class="form-label" for="schedule-description">描述</label>
-          <textarea id="schedule-description" class="form-input" rows="3" placeholder="描述这次会议的目的..."></textarea>
+          <textarea id="schedule-description" class="form-input" rows="3" placeholder="描述这次会议的目的...">${scheduleToEdit?.description || ''}</textarea>
         </div>
         
-        <div class="form-group">
-          <label class="form-label" for="schedule-duration">会议时长</label>
+        <div class="form-group" id="schedule-duration-group">
+          <label class="form-label" for="schedule-duration">会议时长<span class="form-required">*</span></label>
           <select id="schedule-duration" class="form-select">
-            <option value="15">15 分钟</option>
-            <option value="30" selected>30 分钟</option>
-            <option value="45">45 分钟</option>
-            <option value="60">60 分钟</option>
-            <option value="90">90 分钟</option>
+            <option value="15" ${scheduleToEdit?.duration === 15 ? 'selected' : ''}>15 分钟</option>
+            <option value="30" ${!scheduleToEdit || scheduleToEdit?.duration === 30 ? 'selected' : ''}>30 分钟</option>
+            <option value="45" ${scheduleToEdit?.duration === 45 ? 'selected' : ''}>45 分钟</option>
+            <option value="60" ${scheduleToEdit?.duration === 60 ? 'selected' : ''}>60 分钟</option>
+            <option value="90" ${scheduleToEdit?.duration === 90 ? 'selected' : ''}>90 分钟</option>
           </select>
         </div>
         
-        <div class="form-group">
-          <label class="form-label">可用时间</label>
+        <div class="form-group" id="days-group">
+          <label class="form-label">可用时间<span class="form-required">*</span></label>
           <div class="days-selector">
-            ${WEEK_DAYS.map(day => `
+            ${daysConfig.map(day => `
               <div class="day-item" data-day="${day.day}">
                 <label class="day-label">
                   <input type="checkbox" class="day-checkbox" ${day.available ? 'checked' : ''}>
@@ -147,24 +265,59 @@ class App {
               </div>
             `).join('')}
           </div>
+          <p class="form-hint" id="days-hint" style="margin-top: 0.5rem;">至少选择一天可用时间</p>
         </div>
         
         <div style="display: flex; gap: 1rem; margin-top: 2rem;">
-          <button id="cancel-schedule" class="btn btn-secondary" style="flex: 1;">稍后再说</button>
-          <button id="save-schedule" class="btn btn-primary" style="flex: 1;">创建日程</button>
+          <button id="cancel-schedule" class="btn btn-secondary" style="flex: 1;">取消</button>
+          <button id="save-schedule" class="btn btn-primary" style="flex: 1;">${isEdit ? '保存修改' : '创建日程'}</button>
         </div>
       </div>
     `;
 
-    // 设置星期选择器的交互
+    const nameInput = document.getElementById('schedule-name') as HTMLInputElement;
+    const nameGroup = document.getElementById('schedule-name-group') as HTMLElement;
+    const daysHint = document.getElementById('days-hint') as HTMLElement;
+
+    nameInput.addEventListener('input', () => {
+      if (nameInput.value.trim().length > 0) {
+        this.showSuccess(nameGroup);
+      } else {
+        this.clearValidation(nameGroup);
+      }
+    });
+
     const dayItems = content.querySelectorAll('.day-item');
     dayItems.forEach(item => {
       const checkbox = item.querySelector('.day-checkbox') as HTMLInputElement;
       const timeInputs = item.querySelector('.day-time-inputs') as HTMLElement;
+      const startTimeInput = item.querySelector('.start-time') as HTMLInputElement;
+      const endTimeInput = item.querySelector('.end-time') as HTMLInputElement;
 
       checkbox.addEventListener('change', () => {
         timeInputs.style.display = checkbox.checked ? 'flex' : 'none';
+        const anyChecked = Array.from(content.querySelectorAll('.day-checkbox')).some(cb => (cb as HTMLInputElement).checked);
+        if (anyChecked) {
+          daysHint.style.color = '#10b981';
+        } else {
+          daysHint.style.color = '#6b7280';
+        }
       });
+
+      const validateTime = () => {
+        if (checkbox.checked) {
+          if (this.validateTimeRange(startTimeInput.value, endTimeInput.value)) {
+            startTimeInput.style.borderColor = '#10b981';
+            endTimeInput.style.borderColor = '#10b981';
+          } else {
+            startTimeInput.style.borderColor = '#dc2626';
+            endTimeInput.style.borderColor = '#dc2626';
+          }
+        }
+      };
+
+      startTimeInput.addEventListener('input', validateTime);
+      endTimeInput.addEventListener('input', validateTime);
     });
 
     const cancelBtn = content.querySelector('#cancel-schedule') as HTMLButtonElement;
@@ -172,17 +325,23 @@ class App {
 
     cancelBtn.addEventListener('click', () => this.closeModal(modal));
     saveBtn.addEventListener('click', () => {
-      const name = (document.getElementById('schedule-name') as HTMLInputElement).value.trim();
+      const name = nameInput.value.trim();
       const description = (document.getElementById('schedule-description') as HTMLInputElement).value.trim();
       const duration = parseInt((document.getElementById('schedule-duration') as HTMLSelectElement).value);
 
+      let isValid = true;
+
       if (!name) {
-        alert('请输入日程名称');
-        return;
+        this.showError(nameGroup, '请输入日程名称');
+        isValid = false;
+      } else {
+        this.showSuccess(nameGroup);
       }
 
-      const daysOfWeek: DayOfWeek[] = [];
       const dayItems = content.querySelectorAll('.day-item');
+      const daysOfWeek: DayOfWeek[] = [];
+      let hasSelectedDay = false;
+      let hasInvalidTime = false;
       
       dayItems.forEach(item => {
         const checkbox = item.querySelector('.day-checkbox') as HTMLInputElement;
@@ -190,6 +349,13 @@ class App {
         const endTime = (item.querySelector('.end-time') as HTMLInputElement).value;
         const day = parseInt(item.getAttribute('data-day') || '0');
         const dayName = (item.querySelector('.day-name') as HTMLElement).textContent || '';
+
+        if (checkbox.checked) {
+          hasSelectedDay = true;
+          if (!this.validateTimeRange(startTime, endTime)) {
+            hasInvalidTime = true;
+          }
+        }
 
         daysOfWeek.push({
           day,
@@ -200,10 +366,32 @@ class App {
         });
       });
 
-      const schedule = scheduleService.createSchedule(name, description, duration, daysOfWeek);
+      if (!hasSelectedDay) {
+        daysHint.style.color = '#dc2626';
+        daysHint.textContent = '请至少选择一天可用时间';
+        isValid = false;
+      }
 
-      this.closeModal(modal);
-      this.showScheduleCreatedModal(schedule);
+      if (hasInvalidTime) {
+        isValid = false;
+      }
+
+      if (!isValid) return;
+
+      if (isEdit && scheduleToEdit) {
+        scheduleService.updateSchedule(scheduleToEdit.id, {
+          name,
+          description,
+          duration,
+          daysOfWeek
+        });
+        this.closeModal(modal);
+        this.showSchedulesListModal();
+      } else {
+        const schedule = scheduleService.createSchedule(name, description, duration, daysOfWeek);
+        this.closeModal(modal);
+        this.showScheduleCreatedModal(schedule);
+      }
     });
 
     modal.classList.add('active');
@@ -308,10 +496,10 @@ class App {
                   <input type="text" class="share-link-input schedule-link" value="${shareLink}" readonly>
                   <button class="copy-btn copy-schedule-link">复制</button>
                 </div>
-                <div style="display: flex; gap: 0.5rem; margin-top: 1rem;">
-                  <button class="btn btn-secondary view-bookings" data-id="${schedule.id}">查看预订</button>
-                  <button class="btn btn-primary edit-schedule" data-id="${schedule.id}">编辑</button>
-                  <button class="btn btn-secondary delete-schedule" data-id="${schedule.id}" style="background-color: #ef4444; border-color: #ef4444;">删除</button>
+                <div style="display: flex; gap: 0.5rem; margin-top: 1rem; flex-wrap: wrap;">
+                  <button class="btn btn-secondary view-bookings btn-sm" data-id="${schedule.id}">查看预订</button>
+                  <button class="btn btn-primary edit-schedule btn-sm" data-id="${schedule.id}">编辑</button>
+                  <button class="btn btn-secondary delete-schedule btn-sm" data-id="${schedule.id}" style="background-color: #ef4444; border-color: #ef4444; color: #fff;">删除</button>
                 </div>
               </div>
             `;
@@ -323,7 +511,6 @@ class App {
         </div>
       `;
 
-      // 复制链接按钮
       const copyButtons = content.querySelectorAll('.copy-schedule-link');
       copyButtons.forEach(btn => {
         btn.addEventListener('click', (e) => {
@@ -341,7 +528,6 @@ class App {
         });
       });
 
-      // 查看预订按钮
       const viewBookingButtons = content.querySelectorAll('.view-bookings');
       viewBookingButtons.forEach(btn => {
         btn.addEventListener('click', (e) => {
@@ -353,20 +539,35 @@ class App {
         });
       });
 
-      // 删除日程按钮
-      const deleteButtons = content.querySelectorAll('.delete-schedule');
-      deleteButtons.forEach(btn => {
+      const editButtons = content.querySelectorAll('.edit-schedule');
+      editButtons.forEach(btn => {
         btn.addEventListener('click', (e) => {
           const scheduleId = (e.target as HTMLElement).getAttribute('data-id');
-          if (scheduleId && confirm('确定要删除这个日程吗？')) {
-            scheduleService.deleteSchedule(scheduleId);
-            this.closeModal(modal);
-            this.showSchedulesListModal();
+          if (scheduleId) {
+            const schedule = scheduleService.getScheduleById(scheduleId);
+            if (schedule) {
+              this.closeModal(modal);
+              this.showCreateScheduleModal(schedule);
+            }
           }
         });
       });
 
-      // 创建新日程按钮
+      const deleteButtons = content.querySelectorAll('.delete-schedule');
+      deleteButtons.forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const scheduleId = (e.target as HTMLElement).getAttribute('data-id');
+          if (scheduleId) {
+            const schedule = scheduleService.getScheduleById(scheduleId);
+            if (confirm(`确定要删除日程"${schedule?.name}"吗？`)) {
+              scheduleService.deleteSchedule(scheduleId);
+              this.closeModal(modal);
+              this.showSchedulesListModal();
+            }
+          }
+        });
+      });
+
       const newScheduleBtn = content.querySelector('#new-schedule') as HTMLButtonElement;
       newScheduleBtn.addEventListener('click', () => {
         this.closeModal(modal);
@@ -374,7 +575,6 @@ class App {
       });
     }
 
-    // 关闭按钮
     const closeBtn = content.querySelector('.modal-close');
     if (closeBtn) {
       closeBtn.addEventListener('click', () => {
@@ -461,7 +661,6 @@ class App {
       </div>
     `;
 
-    // 切换连接状态
     const toggleButtons = content.querySelectorAll('.toggle-connection');
     toggleButtons.forEach(btn => {
       btn.addEventListener('click', (e) => {
@@ -512,13 +711,11 @@ class App {
 
     document.body.appendChild(modal);
 
-    // 关闭按钮
     const closeBtn = modal.querySelector('.modal-close');
     if (closeBtn) {
       closeBtn.addEventListener('click', () => this.closeModal(modal));
     }
 
-    // 点击背景关闭
     modal.addEventListener('click', (e) => {
       if (e.target === modal) {
         this.closeModal(modal);
@@ -541,7 +738,6 @@ class App {
     
     if (!featuresSection) return;
 
-    // 检查是否已经添加了日程列表区域
     let schedulesContainer = featuresSection.nextElementSibling as HTMLElement;
     if (schedulesContainer && schedulesContainer.id !== 'schedules-section') {
       const section = document.createElement('section');
@@ -587,7 +783,6 @@ class App {
     
     if (!integrationsSection) return;
 
-    // 添加管理集成按钮
     let manageBtn = integrationsSection.querySelector('#manage-integrations');
     if (!manageBtn) {
       const container = integrationsSection.querySelector('.container');
@@ -606,7 +801,6 @@ class App {
   }
 }
 
-// 初始化应用
 document.addEventListener('DOMContentLoaded', () => {
   new App();
 });

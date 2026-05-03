@@ -374,6 +374,38 @@ body {
   font-size: 1.5rem;
   cursor: pointer;
   color: #6b7280;
+  width: 2rem;
+  height: 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.5rem;
+  transition: background-color 0.2s;
+}
+
+.modal-close:hover {
+  background-color: #f3f4f6;
+}
+
+.modal-header {
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin-bottom: 1.5rem;
+  color: #1f2937;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.modal-title {
+  font-size: 1.125rem;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+  color: #1f2937;
+}
+
+.modal-description {
+  color: #6b7280;
+  margin-bottom: 1.5rem;
 }
 
 /* Form Styles */
@@ -403,6 +435,305 @@ body {
   outline: none;
   border-color: #2563eb;
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
+.form-input:disabled,
+.form-select:disabled {
+  background-color: #f3f4f6;
+  cursor: not-allowed;
+}
+
+.form-group.has-error .form-label {
+  color: #dc2626;
+}
+
+.form-group.has-error .form-input,
+.form-group.has-error .form-select {
+  border-color: #dc2626;
+}
+
+.form-group.has-error .form-input:focus,
+.form-group.has-error .form-select:focus {
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.1);
+}
+
+.form-group.has-success .form-input,
+.form-group.has-success .form-select {
+  border-color: #10b981;
+}
+
+.form-error {
+  color: #dc2626;
+  font-size: 0.875rem;
+  margin-top: 0.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.form-error::before {
+  content: '⚠';
+}
+
+.form-success {
+  color: #10b981;
+  font-size: 0.875rem;
+  margin-top: 0.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.form-success::before {
+  content: '✓';
+}
+
+.form-required {
+  color: #dc2626;
+  margin-left: 0.25rem;
+}
+
+.form-hint {
+  color: #6b7280;
+  font-size: 0.875rem;
+  margin-top: 0.25rem;
+}
+
+/* Days Selector Styles */
+.days-selector {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.day-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem;
+  background-color: #f9fafb;
+  border-radius: 0.5rem;
+  border: 1px solid #e5e7eb;
+  transition: border-color 0.2s;
+}
+
+.day-item:hover {
+  border-color: #2563eb;
+}
+
+.day-label {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  cursor: pointer;
+  padding: 0.25rem 0;
+}
+
+.day-checkbox {
+  width: 1.25rem;
+  height: 1.25rem;
+  cursor: pointer;
+  accent-color: #2563eb;
+}
+
+.day-name {
+  font-weight: 500;
+  color: #374151;
+  min-width: 3rem;
+}
+
+.day-time-inputs {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: 2rem;
+}
+
+.day-time-inputs .time-input {
+  width: 120px !important;
+  padding: 0.5rem !important;
+  font-size: 0.9rem !important;
+}
+
+.day-time-inputs span {
+  color: #6b7280;
+  font-size: 0.9rem;
+}
+
+/* Modal Schedule Card Styles */
+.schedules-list .schedule-card {
+  background-color: #f9fafb;
+  padding: 1.5rem;
+  border-radius: 0.75rem;
+  margin-bottom: 1rem;
+  border: 1px solid #e5e7eb;
+  transition: border-color 0.2s;
+}
+
+.schedules-list .schedule-card:hover {
+  border-color: #2563eb;
+}
+
+.schedules-list .schedule-card h3 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+  color: #1f2937;
+}
+
+.schedules-list .schedule-description {
+  color: #6b7280;
+  margin-bottom: 0.5rem;
+}
+
+.schedules-list .schedule-duration {
+  color: #4b5563;
+  font-weight: 500;
+}
+
+/* Empty State Styles */
+.empty-state {
+  text-align: center;
+  padding: 3rem 2rem;
+  color: #6b7280;
+}
+
+.empty-state p {
+  margin-bottom: 0;
+}
+
+/* Booking Card Styles */
+.bookings-list .booking-card {
+  background-color: #f9fafb;
+  padding: 1.25rem;
+  border-radius: 0.75rem;
+  margin-bottom: 1rem;
+  border: 1px solid #e5e7eb;
+}
+
+.bookings-list .booking-card h4 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  margin-bottom: 0.75rem;
+  color: #1f2937;
+}
+
+.bookings-list .booking-card p {
+  margin-bottom: 0.25rem;
+  color: #4b5563;
+}
+
+/* Integrations Modal Styles */
+.integrations-list .integration-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1.25rem;
+  background-color: #f9fafb;
+  border-radius: 0.75rem;
+  margin-bottom: 1rem;
+  border: 1px solid #e5e7eb;
+  transition: border-color 0.2s;
+}
+
+.integrations-list .integration-item:hover {
+  border-color: #2563eb;
+}
+
+.integrations-list .integration-item h4 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+  color: #1f2937;
+}
+
+.integrations-list .integration-item p {
+  color: #6b7280;
+  font-size: 0.9rem;
+}
+
+/* Schedules Section Styles */
+.schedules-section {
+  padding: 4rem 0;
+  margin-bottom: 2rem;
+}
+
+.schedules-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 2rem;
+  margin-top: 3rem;
+}
+
+.schedules-grid .schedule-card {
+  background-color: #fff;
+  padding: 2rem;
+  border-radius: 1rem;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.schedules-grid .schedule-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 10px 15px rgba(0, 0, 0, 0.1);
+}
+
+.schedules-grid .schedule-card h3 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin-bottom: 0.75rem;
+  color: #1f2937;
+}
+
+.schedules-grid .schedule-description {
+  color: #6b7280;
+  margin-bottom: 0.75rem;
+}
+
+.schedules-grid .schedule-duration {
+  color: #2563eb;
+  font-weight: 600;
+}
+
+/* Button Styles Enhancement */
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none !important;
+}
+
+.btn:active {
+  transform: translateY(0);
+}
+
+.btn-sm {
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+}
+
+.btn-lg {
+  padding: 1rem 2rem;
+  font-size: 1.125rem;
+}
+
+.btn-danger {
+  background-color: #ef4444;
+  color: #fff;
+  border-color: #ef4444;
+}
+
+.btn-danger:hover {
+  background-color: #dc2626;
+}
+
+.btn-success {
+  background-color: #10b981;
+  color: #fff;
+  border-color: #10b981;
+}
+
+.btn-success:hover {
+  background-color: #059669;
 }
 
 /* Calendar Styles */
