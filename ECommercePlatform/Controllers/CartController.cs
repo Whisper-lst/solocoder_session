@@ -3,6 +3,7 @@ using System.ComponentModel.DataAnnotations;
 using ECommercePlatform.Models;
 using ECommercePlatform.Models.ViewModels;
 using ECommercePlatform.Services;
+using ECommercePlatform.Data.Repositories;
 
 namespace ECommercePlatform.Controllers;
 
@@ -11,15 +12,18 @@ public class CartController : Controller
     private readonly IStoreService _storeService;
     private readonly ICartService _cartService;
     private readonly IProductService _productService;
+    private readonly IUnitOfWork _unitOfWork;
 
     public CartController(
         IStoreService storeService,
         ICartService cartService,
-        IProductService productService)
+        IProductService productService,
+        IUnitOfWork unitOfWork)
     {
         _storeService = storeService;
         _cartService = cartService;
         _productService = productService;
+        _unitOfWork = unitOfWork;
     }
 
     public async Task<IActionResult> Index()
@@ -267,6 +271,43 @@ public class CartController : Controller
             return View(model);
         }
 
+        var inventoryErrors = new List<string>();
+        foreach (var cartItem in cart.CartItems)
+        {
+            var product = await _unitOfWork.Products.GetByIdAsync(cartItem.ProductId);
+            if (product == null)
+            {
+                inventoryErrors.Add($"Product '{cartItem.Product?.Name ?? "Unknown"}' no longer exists.");
+                continue;
+            }
+
+            if (product.ManageStock && product.StockQuantity < cartItem.Quantity)
+            {
+                if (product.StockQuantity == 0)
+                {
+                    inventoryErrors.Add($"'{product.Name}' is out of stock.");
+                }
+                else
+                {
+                    inventoryErrors.Add($"'{product.Name}' has only {product.StockQuantity} items in stock. You requested {cartItem.Quantity}.");
+                }
+            }
+        }
+
+        if (inventoryErrors.Any())
+        {
+            foreach (var error in inventoryErrors)
+            {
+                ModelState.AddModelError(string.Empty, error);
+            }
+            var cartItemCount = await _cartService.GetCartItemCountAsync(HttpContext, storeId);
+            ViewData["Store"] = store;
+            ViewData["CartItemCount"] = cartItemCount;
+            model.Cart = cart;
+            model.CartItems = cart.CartItems.ToList();
+            return View(model);
+        }
+
         var orderNumber = $"ORD-{DateTime.UtcNow:yyyyMMdd}-{Guid.NewGuid().ToString("N").Substring(0, 8).ToUpper()}";
 
         var order = new Order
@@ -316,6 +357,62 @@ public class CartController : Controller
                 AttributesJson = cartItem.AttributesJson,
                 CustomText = cartItem.CustomText
             });
+        }
+
+        await _unitOfWork.BeginTransactionAsync();
+        try
+        {
+            await _unitOfWork.Orders.AddAsync(order);
+            await _unitOfWork.SaveChangesAsync();
+
+            foreach (var cartItem in cart.CartItems)
+            {
+                var product = await _unitOfWork.Products.GetByIdAsync(cartItem.ProductId);
+                if (product != null && product.ManageStock)
+                {
+                    product.StockQuantity -= cartItem.Quantity;
+                    product.UpdatedAt = DateTime.UtcNow;
+                    _unitOfWork.Products.Update(product);
+                }
+            }
+            await _unitOfWork.SaveChangesAsync();
+
+            if (!string.IsNullOrEmpty(cart.CouponCode))
+            {
+                var coupon = await _unitOfWork.Coupons.FirstOrDefaultAsync(
+                    c => c.Code.Equals(cart.CouponCode, StringComparison.OrdinalIgnoreCase) &&
+                         c.StoreId == storeId
+                );
+
+                if (coupon != null)
+                {
+                    var couponUsage = new CouponUsage
+                    {
+                        CouponId = coupon.Id,
+                        OrderId = order.Id,
+                        CustomerId = cart.CustomerId,
+                        CreatedAt = DateTime.UtcNow,
+                        DiscountAmount = cart.DiscountAmount ?? 0,
+                        OrderSubtotal = cart.Subtotal
+                    };
+                    await _unitOfWork.CouponUsages.AddAsync(couponUsage);
+                    await _unitOfWork.SaveChangesAsync();
+                }
+            }
+
+            await _unitOfWork.CommitTransactionAsync();
+
+            var productIds = cart.CartItems.Select(ci => ci.ProductId).Distinct().ToList();
+            foreach (var productId in productIds)
+            {
+                _productService.ClearProductCache(storeId);
+                break;
+            }
+        }
+        catch
+        {
+            await _unitOfWork.RollbackTransactionAsync();
+            throw;
         }
 
         TempData["OrderNumber"] = order.OrderNumber;

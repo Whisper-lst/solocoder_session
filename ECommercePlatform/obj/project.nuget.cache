@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "dgSpecHash": "/ER4tWgxgcDmTD5tOFgiLP2Jx7L6zCvmv7ggMl4mUg+G9oUfJEkPvePQK7eCE4DL2BKpIH865O8o6kOQ+fPN/g==",
+  "dgSpecHash": "E9zf1mBwECYSgTv4xQxAVzcyZq5AUMDl1uC/kKNwN+izVpnEwNAif2xdcYT8ce0zEPQC8YTKrnBHveQBoBG1zQ==",
   "success": true,
-  "projectFilePath": "F:\\par-time\\solo coder\\session17\\ECommercePlatform\\ECommercePlatform.csproj",
+  "projectFilePath": "F:\\par-time\\solo coder\\session17\\solocoder_session\\ECommercePlatform\\ECommercePlatform.csproj",
   "expectedPackageFiles": [
     "C:\\Users\\MECHREV\\.nuget\\packages\\humanizer.core\\2.8.26\\humanizer.core.2.8.26.nupkg.sha512",
     "C:\\Users\\MECHREV\\.nuget\\packages\\microsoft.aspnetcore.cryptography.internal\\6.0.10\\microsoft.aspnetcore.cryptography.internal.6.0.10.nupkg.sha512",

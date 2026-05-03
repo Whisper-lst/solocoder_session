@@ -11,6 +11,17 @@ namespace ECommercePlatform.Services
         private readonly IMemoryCache _cache;
         private readonly TimeSpan _cacheDuration = TimeSpan.FromMinutes(10);
 
+        private const string CachePrefix = "ECommerce_";
+        private const string ProductCachePrefix = CachePrefix + "Product_";
+        private const string AllProductsCachePrefix = CachePrefix + "AllProducts_";
+        private const string AllActiveProductsCachePrefix = CachePrefix + "AllActiveProducts_";
+        private const string FeaturedProductsCachePrefix = CachePrefix + "FeaturedProducts_";
+        private const string NewProductsCachePrefix = CachePrefix + "NewProducts_";
+        private const string BestSellingProductsCachePrefix = CachePrefix + "BestSellingProducts_";
+
+        private readonly HashSet<string> _cacheKeys = new();
+        private readonly object _cacheKeysLock = new();
+
         public ProductService(IUnitOfWork unitOfWork, IMemoryCache cache)
         {
             _unitOfWork = unitOfWork;
@@ -24,7 +35,9 @@ namespace ECommercePlatform.Services
 
         public async Task<Product?> GetProductBySlugAsync(int storeId, string slug)
         {
-            var cacheKey = $"Product_{storeId}_{slug}";
+            var cacheKey = $"{ProductCachePrefix}{storeId}_{slug}";
+            TrackCacheKey(cacheKey);
+            
             if (_cache.TryGetValue(cacheKey, out Product? cachedProduct))
             {
                 return cachedProduct;
@@ -44,7 +57,11 @@ namespace ECommercePlatform.Services
 
         public async Task<IEnumerable<Product>> GetAllProductsAsync(int storeId, bool includeInactive = false)
         {
-            var cacheKey = includeInactive ? $"AllProducts_{storeId}" : $"AllActiveProducts_{storeId}";
+            var cacheKey = includeInactive 
+                ? $"{AllProductsCachePrefix}{storeId}" 
+                : $"{AllActiveProductsCachePrefix}{storeId}";
+            TrackCacheKey(cacheKey);
+            
             if (_cache.TryGetValue(cacheKey, out IEnumerable<Product>? cachedProducts))
             {
                 return cachedProducts;
@@ -99,7 +116,9 @@ namespace ECommercePlatform.Services
 
         public async Task<IEnumerable<Product>> GetFeaturedProductsAsync(int storeId, int take = 10)
         {
-            var cacheKey = $"FeaturedProducts_{storeId}_{take}";
+            var cacheKey = $"{FeaturedProductsCachePrefix}{storeId}_{take}";
+            TrackCacheKey(cacheKey);
+            
             if (_cache.TryGetValue(cacheKey, out IEnumerable<Product>? cachedProducts))
             {
                 return cachedProducts;
@@ -121,7 +140,9 @@ namespace ECommercePlatform.Services
 
         public async Task<IEnumerable<Product>> GetNewProductsAsync(int storeId, int take = 10)
         {
-            var cacheKey = $"NewProducts_{storeId}_{take}";
+            var cacheKey = $"{NewProductsCachePrefix}{storeId}_{take}";
+            TrackCacheKey(cacheKey);
+            
             if (_cache.TryGetValue(cacheKey, out IEnumerable<Product>? cachedProducts))
             {
                 return cachedProducts;
@@ -144,7 +165,9 @@ namespace ECommercePlatform.Services
 
         public async Task<IEnumerable<Product>> GetBestSellingProductsAsync(int storeId, int take = 10)
         {
-            var cacheKey = $"BestSellingProducts_{storeId}_{take}";
+            var cacheKey = $"{BestSellingProductsCachePrefix}{storeId}_{take}";
+            TrackCacheKey(cacheKey);
+            
             if (_cache.TryGetValue(cacheKey, out IEnumerable<Product>? cachedProducts))
             {
                 return cachedProducts;
@@ -249,6 +272,7 @@ namespace ECommercePlatform.Services
             await _unitOfWork.SaveChangesAsync();
 
             ClearProductCache(existingProduct.StoreId);
+            ClearProductCacheBySlug(existingProduct.StoreId, existingProduct.Slug);
 
             return existingProduct;
         }
@@ -274,6 +298,7 @@ namespace ECommercePlatform.Services
             await _unitOfWork.SaveChangesAsync();
 
             ClearProductCache(product.StoreId);
+            ClearProductCacheBySlug(product.StoreId, product.Slug);
 
             return true;
         }
@@ -334,13 +359,93 @@ namespace ECommercePlatform.Services
             );
         }
 
-        private void ClearProductCache(int storeId)
+        public void ClearProductCache(int storeId)
         {
-            _cache.Remove($"AllProducts_{storeId}");
-            _cache.Remove($"AllActiveProducts_{storeId}");
-            _cache.Remove($"FeaturedProducts_{storeId}_10");
-            _cache.Remove($"NewProducts_{storeId}_10");
-            _cache.Remove($"BestSellingProducts_{storeId}_10");
+            var keysToRemove = new List<string>();
+            
+            lock (_cacheKeysLock)
+            {
+                var prefixes = new[]
+                {
+                    $"{AllProductsCachePrefix}{storeId}",
+                    $"{AllActiveProductsCachePrefix}{storeId}",
+                    $"{FeaturedProductsCachePrefix}{storeId}_",
+                    $"{NewProductsCachePrefix}{storeId}_",
+                    $"{BestSellingProductsCachePrefix}{storeId}_"
+                };
+
+                foreach (var key in _cacheKeys)
+                {
+                    if (prefixes.Any(p => key.StartsWith(p, StringComparison.Ordinal)))
+                    {
+                        keysToRemove.Add(key);
+                    }
+                }
+            }
+
+            foreach (var key in keysToRemove)
+            {
+                _cache.Remove(key);
+                lock (_cacheKeysLock)
+                {
+                    _cacheKeys.Remove(key);
+                }
+            }
+        }
+
+        public void ClearProductCacheBySlug(int storeId, string slug)
+        {
+            var cacheKey = $"{ProductCachePrefix}{storeId}_{slug}";
+            _cache.Remove(cacheKey);
+            
+            lock (_cacheKeysLock)
+            {
+                _cacheKeys.Remove(cacheKey);
+            }
+        }
+
+        public bool IsStockAvailable(int productId, int quantity)
+        {
+            if (quantity <= 0)
+                return false;
+
+            var product = _unitOfWork.Products.GetByIdAsync(productId).GetAwaiter().GetResult();
+            if (product == null)
+                return false;
+
+            if (!product.IsActive)
+                return false;
+
+            if (!product.ManageStock)
+                return true;
+
+            return product.StockQuantity >= quantity;
+        }
+
+        public async Task<bool> IsStockAvailableAsync(int productId, int quantity)
+        {
+            if (quantity <= 0)
+                return false;
+
+            var product = await _unitOfWork.Products.GetByIdAsync(productId);
+            if (product == null)
+                return false;
+
+            if (!product.IsActive)
+                return false;
+
+            if (!product.ManageStock)
+                return true;
+
+            return product.StockQuantity >= quantity;
+        }
+
+        private void TrackCacheKey(string cacheKey)
+        {
+            lock (_cacheKeysLock)
+            {
+                _cacheKeys.Add(cacheKey);
+            }
         }
 
         private static string GenerateSlug(string input)

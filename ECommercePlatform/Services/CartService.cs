@@ -105,6 +105,14 @@ namespace ECommercePlatform.Services
             if (!product.IsActive)
                 throw new InvalidOperationException("Product is not available.");
 
+            if (product.ManageStock && product.StockQuantity < quantity)
+            {
+                if (product.StockQuantity == 0)
+                    throw new InvalidOperationException($"'{product.Name}' is out of stock.");
+                else
+                    throw new InvalidOperationException($"'{product.Name}' has only {product.StockQuantity} items in stock. You requested {quantity}.");
+            }
+
             var cart = await GetOrCreateCartAsync(httpContext, storeId);
 
             var existingItem = cart.CartItems.FirstOrDefault(ci =>
@@ -114,7 +122,13 @@ namespace ECommercePlatform.Services
 
             if (existingItem != null)
             {
-                existingItem.Quantity += quantity;
+                var newQuantity = existingItem.Quantity + quantity;
+                if (product.ManageStock && product.StockQuantity < newQuantity)
+                {
+                    throw new InvalidOperationException($"'{product.Name}' has only {product.StockQuantity} items in stock. You requested {newQuantity} (including existing {existingItem.Quantity} in cart).");
+                }
+
+                existingItem.Quantity = newQuantity;
                 existingItem.UpdatedAt = DateTime.UtcNow;
                 _unitOfWork.CartItems.Update(existingItem);
                 await _unitOfWork.SaveChangesAsync();
@@ -146,7 +160,7 @@ namespace ECommercePlatform.Services
             if (quantity < 0)
                 throw new ArgumentException("Quantity cannot be negative.", nameof(quantity));
 
-            var cartItem = await _unitOfWork.CartItems.GetByIdAsync(cartItemId);
+            var cartItem = await _unitOfWork.CartItems.GetByIdAsync(cartItemId, ci => ci.Product!);
             if (cartItem == null)
                 return null;
 
@@ -155,6 +169,17 @@ namespace ECommercePlatform.Services
                 _unitOfWork.CartItems.Delete(cartItem);
                 await _unitOfWork.SaveChangesAsync();
                 return null;
+            }
+
+            if (cartItem.Product != null && cartItem.Product.ManageStock)
+            {
+                if (cartItem.Product.StockQuantity < quantity)
+                {
+                    if (cartItem.Product.StockQuantity == 0)
+                        throw new InvalidOperationException($"'{cartItem.Product.Name}' is out of stock.");
+                    else
+                        throw new InvalidOperationException($"'{cartItem.Product.Name}' has only {cartItem.Product.StockQuantity} items in stock. You requested {quantity}.");
+                }
             }
 
             cartItem.Quantity = quantity;

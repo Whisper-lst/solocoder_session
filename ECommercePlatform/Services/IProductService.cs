@@ -30,5 +30,9 @@ namespace ECommercePlatform.Services
         Task<IEnumerable<Product>> GetProductsByTagAsync(int storeId, string tagSlug);
         Task<Product?> GetProductWithDetailsAsync(int productId);
         Task<Product?> GetProductWithDetailsAsync(int storeId, string slug);
+        void ClearProductCache(int storeId);
+        void ClearProductCacheBySlug(int storeId, string slug);
+        bool IsStockAvailable(int productId, int quantity);
+        Task<bool> IsStockAvailableAsync(int productId, int quantity);
     }
 }

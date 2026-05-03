@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "F:\\par-time\\solo coder\\session17\\ECommercePlatform\\ECommercePlatform.csproj": {}
+    "F:\\par-time\\solo coder\\session17\\solocoder_session\\ECommercePlatform\\ECommercePlatform.csproj": {}
   },
   "projects": {
-    "F:\\par-time\\solo coder\\session17\\ECommercePlatform\\ECommercePlatform.csproj": {
+    "F:\\par-time\\solo coder\\session17\\solocoder_session\\ECommercePlatform\\ECommercePlatform.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "F:\\par-time\\solo coder\\session17\\ECommercePlatform\\ECommercePlatform.csproj",
+        "projectUniqueName": "F:\\par-time\\solo coder\\session17\\solocoder_session\\ECommercePlatform\\ECommercePlatform.csproj",
         "projectName": "ECommercePlatform",
-        "projectPath": "F:\\par-time\\solo coder\\session17\\ECommercePlatform\\ECommercePlatform.csproj",
+        "projectPath": "F:\\par-time\\solo coder\\session17\\solocoder_session\\ECommercePlatform\\ECommercePlatform.csproj",
         "packagesPath": "C:\\Users\\MECHREV\\.nuget\\packages\\",
-        "outputPath": "F:\\par-time\\solo coder\\session17\\ECommercePlatform\\obj\\",
+        "outputPath": "F:\\par-time\\solo coder\\session17\\solocoder_session\\ECommercePlatform\\obj\\",
         "projectStyle": "PackageReference",
         "fallbackFolders": [
           "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages"
