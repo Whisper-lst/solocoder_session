@@ -1,0 +1,242 @@
+// ========================================
+// SoloCoder E-Commerce 变量文件
+// ========================================
+
+// 颜色变量
+// ========================================
+
+// 主色调
+$primary-color: #007cba;
+$primary-color-dark: #005a87;
+$primary-color-light: #72aee6;
+
+// 次要色调
+$secondary-color: #f0f0f1;
+$secondary-color-dark: #c3c4c7;
+$secondary-color-light: #f6f7f7;
+
+// 文本颜色
+$text-color: #333333;
+$text-light: #666666;
+$text-muted: #999999;
+$text-white: #ffffff;
+
+// 边界颜色
+$border-color: #dddddd;
+$border-color-light: #eeeeee;
+$border-color-dark: #cccccc;
+
+// 状态颜色
+$success-color: #4CAF50;
+$success-color-dark: #388E3C;
+$success-color-light: #E8F5E9;
+
+$error-color: #f44336;
+$error-color-dark: #D32F2F;
+$error-color-light: #FFEBEE;
+
+$warning-color: #ff9800;
+$warning-color-dark: #F57C00;
+$warning-color-light: #FFF3E0;
+
+$info-color: #2196F3;
+$info-color-dark: #1976D2;
+$info-color-light: #E3F2FD;
+
+// 渐变
+$gradient-primary: linear-gradient(135deg, $primary-color, $primary-color-dark);
+$gradient-success: linear-gradient(135deg, $success-color, $success-color-dark);
+$gradient-error: linear-gradient(135deg, $error-color, $error-color-dark);
+
+// 排版
+// ========================================
+
+// 字体
+$font-family-base: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+$font-family-heading: $font-family-base;
+$font-family-monospace: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+
+// 字体大小
+$font-size-xs: 0.75rem;   // 12px
+$font-size-sm: 0.875rem;  // 14px
+$font-size-base: 1rem;     // 16px
+$font-size-lg: 1.125rem;  // 18px
+$font-size-xl: 1.25rem;   // 20px
+$font-size-2xl: 1.5rem;   // 24px
+$font-size-3xl: 1.875rem; // 30px
+$font-size-4xl: 2.25rem;  // 36px
+$font-size-5xl: 3rem;     // 48px
+
+// 行高
+$line-height-tight: 1.25;
+$line-height-base: 1.5;
+$line-height-relaxed: 1.6;
+$line-height-loose: 1.75;
+
+// 字体粗细
+$font-weight-light: 300;
+$font-weight-normal: 400;
+$font-weight-medium: 500;
+$font-weight-semibold: 600;
+$font-weight-bold: 700;
+
+// 间距
+// ========================================
+
+// 基础间距
+$spacing-xs: 0.25rem;  // 4px
+$spacing-sm: 0.5rem;   // 8px
+$spacing-md: 1rem;     // 16px
+$spacing-lg: 1.5rem;   // 24px
+$spacing-xl: 2rem;     // 32px
+$spacing-2xl: 2.5rem;  // 40px
+$spacing-3xl: 3rem;    // 48px
+$spacing-4xl: 4rem;    // 64px
+
+// 容器宽度
+$container-sm: 640px;
+$container-md: 768px;
+$container-lg: 1024px;
+$container-xl: 1280px;
+$container-2xl: 1536px;
+
+// 断点
+// ========================================
+
+$breakpoint-xs: 0;
+$breakpoint-sm: 480px;
+$breakpoint-md: 768px;
+$breakpoint-lg: 1024px;
+$breakpoint-xl: 1280px;
+$breakpoint-2xl: 1536px;
+
+// 边框和阴影
+// ========================================
+
+// 边框半径
+$border-radius-none: 0;
+$border-radius-sm: 2px;
+$border-radius-base: 4px;
+$border-radius-md: 6px;
+$border-radius-lg: 8px;
+$border-radius-xl: 12px;
+$border-radius-2xl: 16px;
+$border-radius-full: 9999px;
+
+// 边框宽度
+$border-width-thin: 1px;
+$border-width-base: 1px;
+$border-width-thick: 2px;
+
+// 阴影
+$shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+$shadow-base: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1);
+$shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+$shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
+$shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+$shadow-2xl: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+$shadow-inner: inset 0 2px 4px 0 rgba(0, 0, 0, 0.05);
+
+// 过渡动画
+// ========================================
+
+$transition-fast: 150ms ease;
+$transition-base: 300ms ease;
+$transition-slow: 500ms ease;
+
+$transition-fast-linear: 150ms linear;
+$transition-base-linear: 300ms linear;
+$transition-slow-linear: 500ms linear;
+
+// 产品相关
+// ========================================
+
+// 产品卡片
+$product-card-padding: $spacing-md;
+$product-card-border-radius: $border-radius-lg;
+$product-card-shadow: $shadow-base;
+$product-card-shadow-hover: $shadow-lg;
+
+// 产品图片
+$product-image-aspect-ratio: 1/1;
+$product-image-border-radius: $border-radius-base;
+
+// 价格
+$price-font-size: $font-size-xl;
+$price-font-weight: $font-weight-bold;
+$sale-price-color: $error-color;
+$regular-price-color: $text-muted;
+
+// 购物车
+// ========================================
+
+$cart-icon-size: 24px;
+$cart-count-size: 20px;
+$cart-count-font-size: $font-size-xs;
+$cart-count-bg-color: $primary-color;
+$cart-count-text-color: $text-white;
+
+// 结账
+// ========================================
+
+$checkout-field-border-radius: $border-radius-base;
+$checkout-field-border-color: $border-color;
+$checkout-field-focus-border-color: $primary-color;
+$checkout-field-error-border-color: $error-color;
+
+$checkout-button-bg-color: $primary-color;
+$checkout-button-bg-color-hover: $primary-color-dark;
+$checkout-button-text-color: $text-white;
+$checkout-button-border-radius: $border-radius-md;
+$checkout-button-padding: $spacing-md $spacing-xl;
+
+// 通知
+// ========================================
+
+$notification-padding: $spacing-md $spacing-lg;
+$notification-border-radius: $border-radius-base;
+$notification-shadow: $shadow-md;
+
+$notification-success-bg-color: $success-color-light;
+$notification-success-border-color: $success-color;
+$notification-success-text-color: $success-color-dark;
+
+$notification-error-bg-color: $error-color-light;
+$notification-error-border-color: $error-color;
+$notification-error-text-color: $error-color-dark;
+
+$notification-warning-bg-color: $warning-color-light;
+$notification-warning-border-color: $warning-color;
+$notification-warning-text-color: $warning-color-dark;
+
+$notification-info-bg-color: $info-color-light;
+$notification-info-border-color: $info-color;
+$notification-info-text-color: $info-color-dark;
+
+// Z-index层级
+// ========================================
+
+$z-dropdown: 100;
+$z-sticky: 200;
+$z-fixed: 300;
+$z-backdrop: 400;
+$z-modal: 500;
+$z-popover: 600;
+$z-tooltip: 700;
+$z-notification: 800;
+
+// WooCommerce 特定变量
+// ========================================
+
+$woocommerce-primary-color: $primary-color;
+$woocommerce-secondary-color: $secondary-color;
+$woocommerce-text-color: $text-color;
+
+$woocommerce-button-bg-color: $primary-color;
+$woocommerce-button-bg-color-hover: $primary-color-dark;
+$woocommerce-button-text-color: $text-white;
+
+$woocommerce-sale-badge-bg-color: $error-color;
+$woocommerce-sale-badge-text-color: $text-white;
+
+$woocommerce-star-rating-color: $warning-color;
