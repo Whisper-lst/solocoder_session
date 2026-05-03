@@ -17,6 +17,7 @@ interface AppState {
   updateDatasource: (id: string, config: DataSourceConfig) => Promise<void>;
   deleteDatasource: (id: string) => Promise<void>;
   testDatasource: (id: string) => Promise<boolean>;
+  testDatasourceWithConfig: (config: DataSourceConfig) => Promise<boolean>;
   createDashboard: (dashboard: { title: string }) => Promise<string>;
   updateDashboard: (id: string, updates: Partial<Dashboard>) => Promise<void>;
   deleteDashboard: (id: string) => Promise<void>;
@@ -107,6 +108,14 @@ export const useAppStore = create<AppState>((set, get) => ({
   testDatasource: async (id: string): Promise<boolean> => {
     try {
       return await datasourceApi.testConnection(id);
+    } catch {
+      return false;
+    }
+  },
+
+  testDatasourceWithConfig: async (config: DataSourceConfig): Promise<boolean> => {
+    try {
+      return await datasourceApi.testConnectionWithConfig(config);
     } catch {
       return false;
     }

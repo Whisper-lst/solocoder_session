@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Modal,
   Form,
@@ -22,6 +22,8 @@ type FormValues = Omit<DataSourceConfig, 'json_data'> & {
   json_data_str?: string;
 };
 
+const MASK_VALUE = '******';
+
 export const DataSourceForm: React.FC<DataSourceFormProps> = ({
   visible,
   onClose,
@@ -30,40 +32,111 @@ export const DataSourceForm: React.FC<DataSourceFormProps> = ({
   const [form] = Form.useForm<FormValues>();
   const [loading, setLoading] = useState(false);
   const [showAuth, setShowAuth] = useState(false);
-  const { addDatasource, updateDatasource, testDatasource } = useAppStore();
+  const originalPasswordRef = useRef<string | undefined>(undefined);
+  const { addDatasource, updateDatasource, testDatasourceWithConfig } = useAppStore();
 
   useEffect(() => {
     if (visible) {
       if (editData) {
-        form.setFieldsValue({
+        originalPasswordRef.current = editData.basic_auth_password;
+        
+        const formData: Partial<FormValues> = {
           ...editData,
           json_data_str: JSON.stringify(editData.json_data, null, 2),
-        });
+        };
+        
+        if (editData.basic_auth_password) {
+          formData.basic_auth_password = MASK_VALUE;
+        }
+        
+        form.setFieldsValue(formData);
         setShowAuth(editData.basic_auth);
       } else {
+        originalPasswordRef.current = undefined;
         form.resetFields();
         setShowAuth(false);
       }
     }
   }, [visible, editData, form]);
 
+  const prepareConfig = (values: FormValues): DataSourceConfig => {
+    let password = values.basic_auth_password;
+    
+    if (editData && password === MASK_VALUE) {
+      password = originalPasswordRef.current;
+    }
+    
+    let jsonData: Record<string, unknown> = {};
+    if (values.json_data_str && values.json_data_str.trim()) {
+      try {
+        jsonData = JSON.parse(values.json_data_str);
+      } catch {
+        jsonData = {};
+      }
+    }
+
+    return {
+      id: values.id,
+      name: values.name?.trim() || '',
+      type: values.type,
+      url: values.url?.trim() || '',
+      access: values.access || 'proxy',
+      basic_auth: values.basic_auth || false,
+      basic_auth_user: values.basic_auth_user?.trim() || undefined,
+      basic_auth_password: password || undefined,
+      json_data: jsonData,
+      is_default: values.is_default || false,
+    };
+  };
+
   const handleTest = async () => {
     try {
       const values = await form.validateFields();
+      
+      const name = values.name?.trim();
+      const url = values.url?.trim();
+      
+      if (!name || name.length === 0) {
+        message.error('请输入数据源名称');
+        return;
+      }
+      
+      if (!url || url.length === 0) {
+        message.error('请输入 URL');
+        return;
+      }
+      
+      if (values.basic_auth) {
+        const user = values.basic_auth_user?.trim();
+        if (!user || user.length === 0) {
+          message.error('开启基础认证时，请输入用户名');
+          return;
+        }
+        
+        const password = values.basic_auth_password;
+        if (!password || password.length === 0) {
+          message.error('开启基础认证时，请输入密码');
+          return;
+        }
+        
+        if (password === MASK_VALUE && !originalPasswordRef.current) {
+          message.error('请输入密码');
+          return;
+        }
+      }
+      
       setLoading(true);
       
-      const config: DataSourceConfig = {
-        ...values,
-        json_data: values.json_data_str ? JSON.parse(values.json_data_str) : {},
-      };
+      const config = prepareConfig(values);
 
-      const success = await testDatasource(editData?.id || 'test');
+      const success = await testDatasourceWithConfig(config);
       if (success) {
         message.success('连接成功！');
       } else {
         message.error('连接失败，请检查配置');
       }
-    } catch (error) {
+    } catch (error: unknown) {
+      console.error('Test connection error:', error);
       message.error('请填写必填项');
     } finally {
       setLoading(false);
@@ -71,10 +144,28 @@ export const DataSourceForm: React.FC<DataSourceFormProps> = ({
   };
 
   const handleSubmit = async (values: FormValues) => {
-    const config: DataSourceConfig = {
-      ...values,
-      json_data: values.json_data_str ? JSON.parse(values.json_data_str) : {},
-    };
+    const config = prepareConfig(values);
+    
+    if (!config.name || config.name.length === 0) {
+      message.error('数据源名称不能为空');
+      return;
+    }
+    
+    if (!config.url || config.url.length === 0) {
+      message.error('URL 不能为空');
+      return;
+    }
+    
+    if (config.basic_auth) {
+      if (!config.basic_auth_user || config.basic_auth_user.length === 0) {
+        message.error('开启基础认证时，用户名不能为空');
+        return;
+      }
+      if (!config.basic_auth_password || config.basic_auth_password.length === 0) {
+        message.error('开启基础认证时，密码不能为空');
+        return;
+      }
+    }
 
     setLoading(true);
     try {
@@ -167,10 +258,12 @@ export const DataSourceForm: React.FC<DataSourceFormProps> = ({
         {showAuth && (
           <Card size="small" title="认证配置">
             <Form.Item name="basic_auth_user" label="用户名">
-              <Input />
+              <Input placeholder="请输入用户名" />
             </Form.Item>
             <Form.Item name="basic_auth_password" label="密码">
-              <Input.Password />
+              <Input.Password 
+                placeholder={editData ? '如无需修改请保持原样' : '请输入密码'}
+              />
             </Form.Item>
           </Card>
         )}

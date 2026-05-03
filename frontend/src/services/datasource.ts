@@ -41,6 +41,11 @@ export const datasourceApi = {
     return response.data.connected;
   },
 
+  testConnectionWithConfig: async (config: DataSourceConfig): Promise<boolean> => {
+    const response = await apiClient.post<{ connected: boolean }>('/datasources/test', config);
+    return response.data.connected;
+  },
+
   query: async (request: QueryRequest): Promise<QueryResult> => {
     const response = await apiClient.post<QueryResult>('/datasources/query', request);
     return response.data;
