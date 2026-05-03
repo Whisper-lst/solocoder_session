@@ -1,0 +1,724 @@
+// ========================================
+// SoloCoder E-Commerce 结账页面样式
+// ========================================
+
+@import 'variables';
+@import 'mixins';
+
+// ========================================
+// 结账页面布局
+// ========================================
+
+.woocommerce-checkout {
+    .checkout {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: $spacing-xl;
+        
+        @include max-lg {
+            grid-template-columns: 1fr;
+        }
+    }
+    
+    .col2-set {
+        display: flex;
+        flex-direction: column;
+        gap: $spacing-xl;
+    }
+    
+    .col-1,
+    .col-2 {
+        width: 100%;
+    }
+}
+
+// ========================================
+// 结账表单
+// ========================================
+
+.woocommerce-billing-fields,
+.woocommerce-shipping-fields,
+.woocommerce-account-fields {
+    background: $text-white;
+    border: 1px solid $border-color;
+    border-radius: $border-radius-lg;
+    padding: $spacing-xl;
+    margin-bottom: $spacing-lg;
+}
+
+.woocommerce-billing-fields h3,
+.woocommerce-shipping-fields h3,
+.woocommerce-account-fields h3 {
+    font-size: $font-size-xl;
+    font-weight: $font-weight-semibold;
+    margin-bottom: $spacing-lg;
+    padding-bottom: $spacing-md;
+    border-bottom: 1px solid $border-color;
+}
+
+// 表单行
+.form-row {
+    margin-bottom: $spacing-lg;
+    
+    label {
+        display: block;
+        font-size: $font-size-sm;
+        font-weight: $font-weight-medium;
+        margin-bottom: $spacing-xs;
+        color: $text-color;
+        
+        .required {
+            color: $error-color;
+            margin-left: 2px;
+        }
+    }
+    
+    .input-text,
+    input[type="text"],
+    input[type="email"],
+    input[type="tel"],
+    input[type="password"],
+    textarea,
+    select {
+        @include input-base;
+        width: 100%;
+    }
+    
+    &.form-row-first,
+    &.form-row-last {
+        width: 48%;
+        
+        @include max-md {
+            width: 100%;
+        }
+    }
+    
+    &.form-row-first {
+        float: left;
+        margin-right: 4%;
+    }
+    
+    &.form-row-last {
+        float: right;
+        margin-right: 0;
+    }
+    
+    &.form-row-wide {
+        width: 100%;
+        float: none;
+        margin-right: 0;
+    }
+    
+    &::after {
+        content: '';
+        display: table;
+        clear: both;
+    }
+}
+
+// 选择国家/地区
+.select2-container {
+    width: 100% !important;
+    
+    .select2-selection {
+        @include input-base;
+        height: auto !important;
+        min-height: 42px;
+        display: flex;
+        align-items: center;
+        padding: $spacing-sm $spacing-md;
+    }
+    
+    .select2-selection__rendered {
+        line-height: 1.5 !important;
+    }
+    
+    .select2-selection__arrow {
+        height: 100% !important;
+    }
+}
+
+// ========================================
+// 订单摘要
+// ========================================
+
+#order_review_heading {
+    font-size: $font-size-xl;
+    font-weight: $font-weight-semibold;
+    margin-bottom: $spacing-lg;
+}
+
+.woocommerce-checkout-review-order {
+    background: $text-white;
+    border: 1px solid $border-color;
+    border-radius: $border-radius-lg;
+    overflow: hidden;
+}
+
+// 订单表格
+.woocommerce-checkout-review-order-table {
+    width: 100%;
+    border-collapse: collapse;
+    
+    th,
+    td {
+        padding: $spacing-md;
+        text-align: left;
+        border-bottom: 1px solid $border-color-light;
+    }
+    
+    th {
+        font-weight: $font-weight-semibold;
+        background-color: $secondary-color-light;
+    }
+    
+    .product-name {
+        width: 60%;
+    }
+    
+    .product-total {
+        width: 40%;
+        text-align: right;
+    }
+    
+    .cart_item {
+        td {
+            vertical-align: middle;
+        }
+    }
+    
+    .product-name {
+        a {
+            color: $text-color;
+            font-weight: $font-weight-medium;
+            
+            &:hover {
+                color: $primary-color;
+            }
+        }
+        
+        .product-quantity {
+            font-size: $font-size-sm;
+            color: $text-muted;
+            display: block;
+            margin-top: $spacing-xs;
+        }
+    }
+    
+    .product-total {
+        font-weight: $font-weight-medium;
+        text-align: right;
+    }
+    
+    // 小计和总计
+    .cart-subtotal,
+    .shipping,
+    .tax-total,
+    .order-total {
+        th,
+        td {
+            padding: $spacing-md;
+        }
+    }
+    
+    .cart-subtotal {
+        td {
+            text-align: right;
+        }
+    }
+    
+    .shipping {
+        th {
+            vertical-align: top;
+        }
+        
+        ul {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            
+            li {
+                margin-bottom: $spacing-xs;
+                
+                input {
+                    margin-right: $spacing-sm;
+                }
+            }
+        }
+    }
+    
+    .order-total {
+        th,
+        td {
+            font-size: $font-size-lg;
+            font-weight: $font-weight-bold;
+        }
+        
+        td {
+            color: $primary-color;
+            text-align: right;
+        }
+    }
+}
+
+// ========================================
+// 支付方式
+// ========================================
+
+.woocommerce-checkout-payment {
+    background: $text-white;
+    border: 1px solid $border-color;
+    border-top: none;
+    padding: $spacing-lg;
+}
+
+.wc_payment_methods {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 $spacing-lg;
+    
+    li {
+        margin-bottom: $spacing-md;
+        border: 1px solid $border-color;
+        border-radius: $border-radius-base;
+        overflow: hidden;
+        
+        &:last-child {
+            margin-bottom: 0;
+        }
+        
+        input[type="radio"] {
+            display: none;
+        }
+        
+        label {
+            display: flex;
+            align-items: center;
+            padding: $spacing-md;
+            cursor: pointer;
+            transition: all $transition-fast;
+            
+            &::before {
+                content: '';
+                display: inline-block;
+                width: 18px;
+                height: 18px;
+                border: 2px solid $border-color;
+                border-radius: 50%;
+                margin-right: $spacing-md;
+                transition: all $transition-fast;
+            }
+        }
+        
+        input:checked + label {
+            background-color: $primary-color-light;
+            font-weight: $font-weight-medium;
+            
+            &::before {
+                border-color: $primary-color;
+                background-color: $primary-color;
+                box-shadow: inset 0 0 0 3px $text-white;
+            }
+        }
+        
+        .payment_box {
+            display: none;
+            padding: $spacing-md;
+            background-color: $secondary-color-light;
+            border-top: 1px solid $border-color;
+            
+            &.show {
+                display: block;
+            }
+        }
+    }
+}
+
+// Stripe支付元素
+#card-element {
+    padding: $spacing-md;
+    border: 1px solid $border-color;
+    border-radius: $border-radius-base;
+    background-color: $text-white;
+    transition: border-color $transition-fast;
+    
+    &.StripeElement--focus {
+        border-color: $primary-color;
+        box-shadow: 0 0 0 3px rgba($primary-color, 0.1);
+    }
+    
+    &.StripeElement--invalid {
+        border-color: $error-color;
+    }
+}
+
+#card-errors {
+    color: $error-color;
+    font-size: $font-size-sm;
+    margin-top: $spacing-sm;
+    min-height: 20px;
+}
+
+// ========================================
+// 条款和条件
+// ========================================
+
+.woocommerce-terms-and-conditions-wrapper {
+    margin-bottom: $spacing-lg;
+    
+    .form-row {
+        margin-bottom: 0;
+    }
+    
+    .woocommerce-form__input-checkbox {
+        margin-right: $spacing-sm;
+    }
+    
+    label {
+        font-size: $font-size-sm;
+        color: $text-light;
+        display: inline;
+        
+        a {
+            color: $primary-color;
+            text-decoration: underline;
+            
+            &:hover {
+                text-decoration: none;
+            }
+        }
+    }
+    
+    &.error {
+        label {
+            color: $error-color;
+        }
+    }
+}
+
+// ========================================
+// 提交订单按钮
+// ========================================
+
+#place_order {
+    @include button-primary;
+    width: 100%;
+    padding: $spacing-md $spacing-xl;
+    font-size: $font-size-lg;
+    font-weight: $font-weight-semibold;
+    border-radius: $border-radius-md;
+    
+    &:hover {
+        background-color: $primary-color-dark;
+    }
+    
+    &.processing {
+        position: relative;
+        color: transparent;
+        
+        &::after {
+            content: '';
+            @include spinner(24px, $text-white);
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+    }
+    
+    &.success {
+        background-color: $success-color;
+        
+        &:hover {
+            background-color: $success-color-dark;
+        }
+    }
+}
+
+// ========================================
+// 错误和成功消息
+// ========================================
+
+.woocommerce-error,
+.woocommerce-message,
+.woocommerce-info {
+    padding: $spacing-md $spacing-lg;
+    margin-bottom: $spacing-lg;
+    border-radius: $border-radius-base;
+    list-style: none;
+}
+
+.woocommerce-error {
+    @include notification-error;
+    background-color: $error-color-light;
+    border-left: 4px solid $error-color;
+    color: $error-color-dark;
+    
+    li {
+        margin-bottom: $spacing-xs;
+        
+        &:last-child {
+            margin-bottom: 0;
+        }
+    }
+}
+
+.woocommerce-message {
+    @include notification-success;
+    background-color: $success-color-light;
+    border-left: 4px solid $success-color;
+    color: $success-color-dark;
+}
+
+.woocommerce-info {
+    @include notification-info;
+    background-color: $info-color-light;
+    border-left: 4px solid $info-color;
+    color: $info-color-dark;
+}
+
+// ========================================
+// 登录表单
+// ========================================
+
+.woocommerce-info {
+    a {
+        color: $primary-color;
+        font-weight: $font-weight-medium;
+        
+        &:hover {
+            text-decoration: underline;
+        }
+    }
+}
+
+.woocommerce-form-login {
+    background: $text-white;
+    border: 1px solid $border-color;
+    border-radius: $border-radius-lg;
+    padding: $spacing-xl;
+    margin-bottom: $spacing-lg;
+    
+    p {
+        margin-bottom: $spacing-lg;
+    }
+    
+    label {
+        display: block;
+        font-weight: $font-weight-medium;
+        margin-bottom: $spacing-xs;
+    }
+    
+    .input-text {
+        @include input-base;
+        width: 100%;
+    }
+    
+    .form-row {
+        margin-bottom: $spacing-lg;
+        
+        &.form-row-first,
+        &.form-row-last {
+            @include max-md {
+                width: 100%;
+                float: none;
+                margin-right: 0;
+            }
+        }
+    }
+    
+    .woocommerce-form__label-for-checkbox {
+        display: flex;
+        align-items: center;
+        cursor: pointer;
+        
+        input {
+            margin-right: $spacing-sm;
+        }
+    }
+    
+    button {
+        @include button-primary;
+    }
+    
+    .lost_password {
+        margin-top: $spacing-md;
+        
+        a {
+            color: $primary-color;
+            font-size: $font-size-sm;
+            
+            &:hover {
+                text-decoration: underline;
+            }
+        }
+    }
+}
+
+// ========================================
+// 创建账户
+// ========================================
+
+.create-account {
+    background: $secondary-color-light;
+    border-radius: $border-radius-base;
+    padding: $spacing-lg;
+    margin-top: $spacing-md;
+    
+    &.hidden {
+        display: none;
+    }
+    
+    h3 {
+        font-size: $font-size-lg;
+        margin-bottom: $spacing-md;
+    }
+}
+
+// ========================================
+// 优惠券表单
+// ========================================
+
+.woocommerce-form-coupon {
+    background: $text-white;
+    border: 1px solid $border-color;
+    border-radius: $border-radius-lg;
+    padding: $spacing-lg;
+    margin-bottom: $spacing-lg;
+    
+    p {
+        margin-bottom: $spacing-md;
+    }
+    
+    .form-row-first {
+        width: 65%;
+        margin-right: 2%;
+        
+        @include max-md {
+            width: 100%;
+            margin-right: 0;
+            margin-bottom: $spacing-md;
+        }
+    }
+    
+    .form-row-last {
+        width: 33%;
+        
+        @include max-md {
+            width: 100%;
+            float: none;
+        }
+    }
+    
+    button {
+        @include button-outline;
+        width: 100%;
+    }
+}
+
+// ========================================
+// 响应式调整
+// ========================================
+
+@include max-md {
+    .woocommerce-checkout {
+        .checkout {
+            grid-template-columns: 1fr;
+            gap: $spacing-lg;
+        }
+    }
+    
+    .woocommerce-billing-fields,
+    .woocommerce-shipping-fields,
+    .woocommerce-account-fields {
+        padding: $spacing-lg;
+    }
+    
+    .form-row {
+        &.form-row-first,
+        &.form-row-last {
+            width: 100%;
+            float: none;
+            margin-right: 0;
+        }
+    }
+    
+    #place_order {
+        padding: $spacing-md;
+        font-size: $font-size-base;
+    }
+}
+
+// ========================================
+// 感谢页面
+// ========================================
+
+.woocommerce-thankyou {
+    text-align: center;
+    
+    .woocommerce-thankyou-order-received {
+        font-size: $font-size-2xl;
+        font-weight: $font-weight-bold;
+        color: $success-color;
+        margin-bottom: $spacing-xl;
+    }
+    
+    .woocommerce-thankyou-order-details {
+        background: $text-white;
+        border: 1px solid $border-color;
+        border-radius: $border-radius-lg;
+        padding: $spacing-xl;
+        margin-bottom: $spacing-xl;
+        text-align: left;
+        
+        h2 {
+            font-size: $font-size-xl;
+            margin-bottom: $spacing-lg;
+            padding-bottom: $spacing-md;
+            border-bottom: 1px solid $border-color;
+        }
+        
+        ul {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            
+            li {
+                display: flex;
+                justify-content: space-between;
+                padding: $spacing-md 0;
+                border-bottom: 1px solid $border-color-light;
+                
+                &:last-child {
+                    border-bottom: none;
+                }
+                
+                strong {
+                    font-weight: $font-weight-semibold;
+                }
+            }
+        }
+    }
+}
+
+// ========================================
+// 字段错误
+// ========================================
+
+.woocommerce-invalid {
+    input[type="text"],
+    input[type="email"],
+    input[type="tel"],
+    input[type="password"],
+    textarea,
+    select {
+        @include input-error;
+    }
+}
+
+.woocommerce-error-message {
+    color: $error-color;
+    font-size: $font-size-sm;
+    margin-top: $spacing-xs;
+    display: block;
+}

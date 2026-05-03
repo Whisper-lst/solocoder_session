@@ -1,0 +1,788 @@
+// ========================================
+// SoloCoder E-Commerce 管理后台样式
+// ========================================
+
+@import 'variables';
+@import 'mixins';
+
+// ========================================
+// 管理后台通用样式
+// ========================================
+
+.solocoder-admin-page {
+    padding: $spacing-lg;
+    
+    .wrap {
+        margin: 0;
+    }
+    
+    h1 {
+        font-size: $font-size-2xl;
+        margin-bottom: $spacing-lg;
+    }
+    
+    .notice {
+        margin-top: $spacing-lg;
+        margin-bottom: 0;
+    }
+}
+
+// ========================================
+// 标签页导航
+// ========================================
+
+.solocoder-tabs-container {
+    margin-top: $spacing-lg;
+}
+
+.solocoder-tab-nav {
+    display: flex;
+    border-bottom: 1px solid $border-color;
+    margin-bottom: $spacing-lg;
+    
+    .solocoder-tab-link {
+        padding: $spacing-md $spacing-xl;
+        text-decoration: none;
+        color: $text-light;
+        font-weight: $font-weight-medium;
+        border-bottom: 2px solid transparent;
+        transition: all $transition-fast;
+        
+        &:hover {
+            color: $primary-color;
+        }
+        
+        &.active {
+            color: $primary-color;
+            border-bottom-color: $primary-color;
+        }
+    }
+}
+
+.solocoder-tab-content {
+    display: none;
+    
+    &.active {
+        display: block;
+    }
+}
+
+// ========================================
+// 设置表单
+// ========================================
+
+#solocoder-settings-form {
+    max-width: 800px;
+}
+
+.solocoder-settings-section {
+    background: $text-white;
+    border: 1px solid $border-color;
+    border-radius: $border-radius-lg;
+    padding: $spacing-xl;
+    margin-bottom: $spacing-lg;
+    
+    h2 {
+        font-size: $font-size-xl;
+        margin-top: 0;
+        margin-bottom: $spacing-lg;
+        padding-bottom: $spacing-md;
+        border-bottom: 1px solid $border-color;
+    }
+    
+    .solocoder-settings-row {
+        display: flex;
+        align-items: flex-start;
+        padding: $spacing-lg 0;
+        border-bottom: 1px solid $border-color-light;
+        
+        &:last-child {
+            border-bottom: none;
+        }
+        
+        .solocoder-settings-label {
+            width: 200px;
+            flex-shrink: 0;
+            padding-right: $spacing-lg;
+            
+            label {
+                font-weight: $font-weight-semibold;
+                color: $text-color;
+                display: block;
+                margin-bottom: $spacing-xs;
+            }
+            
+            .description {
+                font-size: $font-size-sm;
+                color: $text-muted;
+                line-height: $line-height-base;
+            }
+        }
+        
+        .solocoder-settings-field {
+            flex: 1;
+            
+            input[type="text"],
+            input[type="email"],
+            input[type="url"],
+            input[type="password"],
+            input[type="number"],
+            select,
+            textarea {
+                @include input-base;
+                width: 100%;
+                max-width: 400px;
+            }
+            
+            textarea {
+                min-height: 100px;
+                resize: vertical;
+            }
+            
+            input[type="checkbox"] {
+                margin-right: $spacing-sm;
+            }
+            
+            .description {
+                font-size: $font-size-sm;
+                color: $text-muted;
+                margin-top: $spacing-sm;
+                display: block;
+            }
+        }
+    }
+}
+
+// 颜色选择器
+.solocoder-color-picker {
+    width: 100px;
+    height: 40px;
+    padding: 0;
+    border: 1px solid $border-color;
+    border-radius: $border-radius-base;
+    cursor: pointer;
+    
+    &.wp-color-picker {
+        background: transparent;
+    }
+}
+
+.wp-picker-container {
+    display: inline-block;
+}
+
+// ========================================
+// 图像上传
+// ========================================
+
+.solocoder-image-upload {
+    .solocoder-image-preview {
+        margin-bottom: $spacing-md;
+        
+        &.hidden {
+            display: none;
+        }
+        
+        img {
+            max-width: 300px;
+            height: auto;
+            border: 1px solid $border-color;
+            border-radius: $border-radius-base;
+        }
+    }
+    
+    .solocoder-upload-button {
+        @include button-secondary;
+        margin-right: $spacing-sm;
+    }
+    
+    .solocoder-remove-image {
+        @include button-ghost;
+        color: $error-color;
+        
+        &:hover {
+            color: $error-color-dark;
+            background-color: $error-color-light;
+        }
+        
+        &.hidden {
+            display: none;
+        }
+    }
+}
+
+// ========================================
+// 按钮
+// ========================================
+
+.solocoder-admin-button {
+    @include button-base;
+    
+    &.button-primary {
+        @include button-primary;
+    }
+    
+    &.button-secondary {
+        @include button-secondary;
+    }
+    
+    &.button-danger {
+        @include button-danger;
+    }
+    
+    &.button-success {
+        @include button-success;
+    }
+    
+    &.button-large {
+        padding: $spacing-md $spacing-xl;
+        font-size: $font-size-lg;
+    }
+    
+    &.button-small {
+        padding: $spacing-xs $spacing-sm;
+        font-size: $font-size-sm;
+    }
+}
+
+// 提交按钮
+.submit {
+    margin-top: $spacing-lg;
+    padding-top: $spacing-lg;
+    border-top: 1px solid $border-color;
+    
+    #submit {
+        @include button-primary;
+        padding: $spacing-md $spacing-xl;
+        font-size: $font-size-base;
+        height: auto;
+        line-height: normal;
+    }
+}
+
+// ========================================
+// 元框样式
+// ========================================
+
+.solocoder-metabox {
+    .solocoder-metabox-field {
+        margin-bottom: $spacing-lg;
+        
+        &:last-child {
+            margin-bottom: 0;
+        }
+        
+        label {
+            display: block;
+            font-weight: $font-weight-medium;
+            margin-bottom: $spacing-sm;
+            color: $text-color;
+        }
+        
+        input[type="text"],
+        input[type="number"],
+        input[type="email"],
+        input[type="url"],
+        select,
+        textarea {
+            @include input-base;
+            width: 100%;
+        }
+        
+        textarea {
+            min-height: 80px;
+            resize: vertical;
+        }
+        
+        .description {
+            font-size: $font-size-sm;
+            color: $text-muted;
+            margin-top: $spacing-xs;
+        }
+    }
+    
+    .solocoder-metabox-row {
+        display: flex;
+        gap: $spacing-lg;
+        
+        > * {
+            flex: 1;
+        }
+    }
+}
+
+// ========================================
+// 通知样式
+// ========================================
+
+.solocoder-admin-notice {
+    margin: $spacing-lg 0;
+    padding: $spacing-md $spacing-lg;
+    border-radius: $border-radius-base;
+    display: none;
+    
+    &.show {
+        display: block;
+        animation: fadeIn $transition-base ease;
+    }
+    
+    p {
+        margin: 0;
+    }
+    
+    &.notice-success {
+        background-color: $success-color-light;
+        border-left: 4px solid $success-color;
+        color: $success-color-dark;
+    }
+    
+    &.notice-error {
+        background-color: $error-color-light;
+        border-left: 4px solid $error-color;
+        color: $error-color-dark;
+    }
+    
+    &.notice-warning {
+        background-color: $warning-color-light;
+        border-left: 4px solid $warning-color;
+        color: $warning-color-dark;
+    }
+    
+    &.notice-info {
+        background-color: $info-color-light;
+        border-left: 4px solid $info-color;
+        color: $info-color-dark;
+    }
+    
+    .notice-dismiss {
+        padding: $spacing-md;
+    }
+}
+
+// ========================================
+// 数据表格
+// ========================================
+
+.solocoder-data-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: $text-white;
+    border: 1px solid $border-color;
+    
+    th,
+    td {
+        padding: $spacing-md $spacing-lg;
+        text-align: left;
+        border-bottom: 1px solid $border-color;
+    }
+    
+    th {
+        background-color: $secondary-color-light;
+        font-weight: $font-weight-semibold;
+        color: $text-color;
+    }
+    
+    tr:hover {
+        background-color: $secondary-color-light;
+    }
+    
+    .column-actions {
+        text-align: right;
+        white-space: nowrap;
+        
+        .button {
+            margin-left: $spacing-sm;
+            
+            &:first-child {
+                margin-left: 0;
+            }
+        }
+    }
+}
+
+// ========================================
+// 卡片网格
+// ========================================
+
+.solocoder-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: $spacing-lg;
+}
+
+.solocoder-card {
+    @include card-shadow;
+    padding: $spacing-lg;
+    
+    .solocoder-card-title {
+        font-size: $font-size-lg;
+        font-weight: $font-weight-semibold;
+        margin-bottom: $spacing-md;
+    }
+    
+    .solocoder-card-content {
+        color: $text-light;
+        line-height: $line-height-relaxed;
+    }
+    
+    .solocoder-card-actions {
+        margin-top: $spacing-lg;
+        padding-top: $spacing-md;
+        border-top: 1px solid $border-color-light;
+        
+        .button {
+            margin-right: $spacing-sm;
+        }
+    }
+}
+
+// ========================================
+// 统计卡片
+// ========================================
+
+.solocoder-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: $spacing-lg;
+    margin-bottom: $spacing-xl;
+}
+
+.solocoder-stat-card {
+    @include card-shadow;
+    padding: $spacing-lg;
+    text-align: center;
+    
+    .solocoder-stat-value {
+        font-size: $font-size-3xl;
+        font-weight: $font-weight-bold;
+        color: $primary-color;
+        margin-bottom: $spacing-sm;
+    }
+    
+    .solocoder-stat-label {
+        font-size: $font-size-sm;
+        color: $text-muted;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+    
+    &.success {
+        .solocoder-stat-value {
+            color: $success-color;
+        }
+    }
+    
+    &.warning {
+        .solocoder-stat-value {
+            color: $warning-color;
+        }
+    }
+    
+    &.error {
+        .solocoder-stat-value {
+            color: $error-color;
+        }
+    }
+}
+
+// ========================================
+// 进度条
+// ========================================
+
+.solocoder-progress {
+    height: 8px;
+    background-color: $secondary-color;
+    border-radius: $border-radius-full;
+    overflow: hidden;
+    
+    .solocoder-progress-bar {
+        height: 100%;
+        background-color: $primary-color;
+        border-radius: $border-radius-full;
+        transition: width $transition-slow ease;
+        
+        &.success {
+            background-color: $success-color;
+        }
+        
+        &.warning {
+            background-color: $warning-color;
+        }
+        
+        &.error {
+            background-color: $error-color;
+        }
+    }
+}
+
+// ========================================
+// 开关控件
+// ========================================
+
+.solocoder-switch {
+    position: relative;
+    display: inline-block;
+    width: 50px;
+    height: 26px;
+    
+    input {
+        opacity: 0;
+        width: 0;
+        height: 0;
+    }
+    
+    .slider {
+        position: absolute;
+        cursor: pointer;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background-color: $border-color;
+        transition: $transition-fast;
+        border-radius: 26px;
+        
+        &:before {
+            position: absolute;
+            content: "";
+            height: 20px;
+            width: 20px;
+            left: 3px;
+            bottom: 3px;
+            background-color: $text-white;
+            transition: $transition-fast;
+            border-radius: 50%;
+        }
+    }
+    
+    input:checked + .slider {
+        background-color: $primary-color;
+    }
+    
+    input:focus + .slider {
+        box-shadow: 0 0 1px $primary-color;
+    }
+    
+    input:checked + .slider:before {
+        transform: translateX(24px);
+    }
+    
+    &.disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+        
+        .slider {
+            cursor: not-allowed;
+        }
+    }
+}
+
+// ========================================
+// 徽章
+// ========================================
+
+.solocoder-badge {
+    @include badge-base;
+    display: inline-flex;
+    align-items: center;
+    
+    &.badge-primary {
+        @include badge-primary;
+    }
+    
+    &.badge-success {
+        @include badge-success;
+    }
+    
+    &.badge-error {
+        @include badge-error;
+    }
+    
+    &.badge-warning {
+        @include badge-warning;
+    }
+    
+    &.badge-secondary {
+        @include badge-secondary;
+    }
+}
+
+// ========================================
+// 工具提示
+// ========================================
+
+.solocoder-tooltip {
+    position: relative;
+    display: inline-block;
+    
+    .solocoder-tooltip-text {
+        visibility: hidden;
+        background-color: $text-color;
+        color: $text-white;
+        text-align: center;
+        padding: $spacing-xs $spacing-sm;
+        border-radius: $border-radius-sm;
+        font-size: $font-size-xs;
+        white-space: nowrap;
+        
+        position: absolute;
+        z-index: $z-tooltip;
+        bottom: 125%;
+        left: 50%;
+        transform: translateX(-50%);
+        
+        opacity: 0;
+        transition: opacity $transition-fast;
+        
+        &::after {
+            content: "";
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            margin-left: -5px;
+            border-width: 5px;
+            border-style: solid;
+            border-color: $text-color transparent transparent transparent;
+        }
+    }
+    
+    &:hover .solocoder-tooltip-text {
+        visibility: visible;
+        opacity: 1;
+    }
+}
+
+// ========================================
+// 模态框
+// ========================================
+
+.solocoder-modal {
+    display: none;
+    position: fixed;
+    z-index: $z-modal;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba($text-color, 0.5);
+    align-items: center;
+    justify-content: center;
+    
+    &.show {
+        display: flex;
+    }
+    
+    .solocoder-modal-content {
+        background-color: $text-white;
+        border-radius: $border-radius-lg;
+        box-shadow: $shadow-2xl;
+        width: 90%;
+        max-width: 600px;
+        max-height: 90vh;
+        overflow-y: auto;
+        animation: fadeIn $transition-fast ease;
+    }
+    
+    .solocoder-modal-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: $spacing-lg;
+        border-bottom: 1px solid $border-color;
+        
+        h2 {
+            margin: 0;
+            font-size: $font-size-xl;
+        }
+        
+        .solocoder-modal-close {
+            background: none;
+            border: none;
+            font-size: $font-size-2xl;
+            cursor: pointer;
+            color: $text-muted;
+            padding: $spacing-xs;
+            line-height: 1;
+            
+            &:hover {
+                color: $text-color;
+            }
+        }
+    }
+    
+    .solocoder-modal-body {
+        padding: $spacing-lg;
+    }
+    
+    .solocoder-modal-footer {
+        display: flex;
+        justify-content: flex-end;
+        gap: $spacing-md;
+        padding: $spacing-lg;
+        border-top: 1px solid $border-color;
+    }
+}
+
+// ========================================
+// 加载状态
+// ========================================
+
+.solocoder-loading {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    
+    .spinner {
+        @include spinner;
+        margin: 0 auto;
+    }
+    
+    &.solocoder-loading-overlay {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background-color: rgba($text-white, 0.8);
+        z-index: $z-backdrop;
+    }
+}
+
+// ========================================
+// 响应式调整
+// ========================================
+
+@include max-md {
+    .solocoder-settings-section {
+        .solocoder-settings-row {
+            flex-direction: column;
+            
+            .solocoder-settings-label {
+                width: 100%;
+                padding-right: 0;
+                margin-bottom: $spacing-sm;
+            }
+            
+            .solocoder-settings-field {
+                width: 100%;
+            }
+        }
+    }
+    
+    .solocoder-tab-nav {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        
+        .solocoder-tab-link {
+            white-space: nowrap;
+        }
+    }
+    
+    .solocoder-stats-grid {
+        grid-template-columns: 1fr 1fr;
+    }
+    
+    .solocoder-cards-grid {
+        grid-template-columns: 1fr;
+    }
+}
