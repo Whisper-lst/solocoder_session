@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AuthGuard - 双重验证管理器</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- 顶部导航栏 -->
+    <header class="app-header">
+        <div class="header-left">
+            <h1 class="app-title">AuthGuard</h1>
+        </div>
+        <div class="header-right">
+            <button id="searchBtn" class="icon-btn" title="搜索">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <path d="m21 21-4.35-4.35"></path>
+                </svg>
+            </button>
+            <button id="addBtn" class="icon-btn primary" title="添加令牌">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+            </button>
+            <button id="menuBtn" class="icon-btn" title="菜单">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="4" y1="6" x2="20" y2="6"></line>
+                    <line x1="4" y1="12" x2="20" y2="12"></line>
+                    <line x1="4" y1="18" x2="20" y2="18"></line>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- 搜索栏 -->
+    <div id="searchBar" class="search-bar hidden">
+        <input type="text" id="searchInput" placeholder="搜索令牌..." autocomplete="off">
+        <button id="cancelSearch" class="text-btn">取消</button>
+    </div>
+
+    <!-- 主内容区 -->
+    <main class="main-content">
+        <!-- 空状态 -->
+        <div id="emptyState" class="empty-state">
+            <div class="empty-icon">
+                <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <circle cx="50" cy="40" r="20" stroke-linecap="round"/>
+                    <path d="M20 85 Q20 60 50 60 Q80 60 80 85" stroke-linecap="round"/>
+                    <circle cx="43" cy="35" r="2" fill="currentColor"/>
+                    <circle cx="57" cy="35" r="2" fill="currentColor"/>
+                    <path d="M42 48 Q50 55 58 48" stroke-linecap="round"/>
+                </svg>
+            </div>
+            <h2>暂无令牌</h2>
+            <p>点击下方按钮添加您的第一个双重验证令牌</p>
+            <button id="addFirstBtn" class="primary-btn">添加令牌</button>
+        </div>
+
+        <!-- 令牌列表 -->
+        <div id="tokenList" class="token-list"></div>
+    </main>
+
+    <!-- 底部导航 -->
+    <nav class="bottom-nav">
+        <button class="nav-item active" data-view="tokens">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="3" width="7" height="7"></rect>
+                <rect x="14" y="3" width="7" height="7"></rect>
+                <rect x="14" y="14" width="7" height="7"></rect>
+                <rect x="3" y="14" width="7" height="7"></rect>
+            </svg>
+            <span>令牌</span>
+        </button>
+        <button class="nav-item" data-view="favorites">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+            </svg>
+            <span>收藏</span>
+        </button>
+        <button class="nav-item" data-view="settings">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="3"></circle>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+            <span>设置</span>
+        </button>
+    </nav>
+
+    <!-- 添加令牌弹窗 -->
+    <div id="addTokenModal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>添加令牌</h2>
+                <button class="icon-btn close-modal" data-modal="addTokenModal">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="form-tabs">
+                    <button class="tab-btn active" data-tab="manual">手动输入</button>
+                    <button class="tab-btn" data-tab="scan">扫描二维码</button>
+                </div>
+                
+                <!-- 手动输入表单 -->
+                <div id="manualTab" class="tab-content">
+                    <div class="form-group">
+                        <label for="issuer">服务名称 *</label>
+                        <input type="text" id="issuer" placeholder="例如：Google、GitHub" autocomplete="off">
+                    </div>
+                    <div class="form-group">
+                        <label for="accountName">账户名称</label>
+                        <input type="text" id="accountName" placeholder="例如：your@email.com" autocomplete="off">
+                    </div>
+                    <div class="form-group">
+                        <label for="secret">密钥 *</label>
+                        <input type="text" id="secret" placeholder="输入Base32格式的密钥" autocomplete="off">
+                        <button id="formatSecret" class="text-btn small">格式化密钥</button>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="algorithm">算法</label>
+                            <select id="algorithm">
+                                <option value="SHA1">SHA-1 (默认)</option>
+                                <option value="SHA256">SHA-256</option>
+                                <option value="SHA512">SHA-512</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="digits">位数</label>
+                            <select id="digits">
+                                <option value="6">6位 (默认)</option>
+                                <option value="7">7位</option>
+                                <option value="8">8位</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="period">周期</label>
+                            <select id="period">
+                                <option value="30">30秒 (默认)</option>
+                                <option value="60">60秒</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="icon">图标</label>
+                        <div class="icon-selector" id="iconSelector">
+                            <button class="icon-option selected" data-icon="default">
+                                <span class="icon-preview">🔐</span>
+                            </button>
+                            <button class="icon-option" data-icon="google">
+                                <span class="icon-preview">🔍</span>
+                            </button>
+                            <button class="icon-option" data-icon="github">
+                                <span class="icon-preview">🐙</span>
+                            </button>
+                            <button class="icon-option" data-icon="microsoft">
+                                <span class="icon-preview">🪟</span>
+                            </button>
+                            <button class="icon-option" data-icon="amazon">
+                                <span class="icon-preview">📦</span>
+                            </button>
+                            <button class="icon-option" data-icon="facebook">
+                                <span class="icon-preview">👤</span>
+                            </button>
+                            <button class="icon-option" data-icon="twitter">
+                                <span class="icon-preview">🐦</span>
+                            </button>
+                            <button class="icon-option" data-icon="apple">
+                                <span class="icon-preview">🍎</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 扫描二维码表单 -->
+                <div id="scanTab" class="tab-content hidden">
+                    <div class="scan-info">
+                        <p>扫描服务提供商提供的二维码</p>
+                        <p class="text-muted">二维码格式通常为：otpauth://totp/...</p>
+                    </div>
+                    <div class="form-group">
+                        <label for="qrInput">或粘贴二维码内容</label>
+                        <textarea id="qrInput" placeholder="粘贴从二维码扫描得到的内容..." rows="3"></textarea>
+                    </div>
+                    <button id="parseQR" class="secondary-btn">解析</button>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="secondary-btn close-modal" data-modal="addTokenModal">取消</button>
+                <button id="saveTokenBtn" class="primary-btn">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 编辑令牌弹窗 -->
+    <div id="editTokenModal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>编辑令牌</h2>
+                <button class="icon-btn close-modal" data-modal="editTokenModal">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="editTokenId">
+                <div class="form-group">
+                    <label for="editIssuer">服务名称</label>
+                    <input type="text" id="editIssuer" autocomplete="off">
+                </div>
+                <div class="form-group">
+                    <label for="editAccountName">账户名称</label>
+                    <input type="text" id="editAccountName" autocomplete="off">
+                </div>
+                <div class="form-group">
+                    <label for="editIcon">图标</label>
+                    <div class="icon-selector" id="editIconSelector">
+                        <button class="icon-option" data-icon="default">
+                            <span class="icon-preview">🔐</span>
+                        </button>
+                        <button class="icon-option" data-icon="google">
+                            <span class="icon-preview">🔍</span>
+                        </button>
+                        <button class="icon-option" data-icon="github">
+                            <span class="icon-preview">🐙</span>
+                        </button>
+                        <button class="icon-option" data-icon="microsoft">
+                            <span class="icon-preview">🪟</span>
+                        </button>
+                        <button class="icon-option" data-icon="amazon">
+                            <span class="icon-preview">📦</span>
+                        </button>
+                        <button class="icon-option" data-icon="facebook">
+                            <span class="icon-preview">👤</span>
+                        </button>
+                        <button class="icon-option" data-icon="twitter">
+                            <span class="icon-preview">🐦</span>
+                        </button>
+                        <button class="icon-option" data-icon="apple">
+                            <span class="icon-preview">🍎</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="secondary-btn close-modal" data-modal="editTokenModal">取消</button>
+                <button id="deleteTokenBtn" class="danger-btn">删除</button>
+                <button id="updateTokenBtn" class="primary-btn">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 菜单弹窗 -->
+    <div id="menuModal" class="modal bottom-sheet hidden">
+        <div class="modal-content">
+            <div class="menu-list">
+                <button class="menu-item" id="menuBackup">
+                    <svg class="menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M19 21H5a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h11l5 5v6a2 2 0 0 1-2 2z"></path>
+                        <polyline points="17 21 17 13 7 13"></polyline>
+                        <polyline points="7 3 3 7 7 11"></polyline>
+                    </svg>
+                    <span>备份数据</span>
+                </button>
+                <button class="menu-item" id="menuRestore">
+                    <svg class="menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                        <path d="M3 3v5h5"></path>
+                    </svg>
+                    <span>恢复数据</span>
+                </button>
+                <button class="menu-item" id="menuSettings">
+                    <svg class="menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="3"></circle>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                    </svg>
+                    <span>设置</span>
+                </button>
+                <button class="menu-item" id="menuAbout">
+                    <svg class="menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="16" x2="12" y2="12"></line>
+                        <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                    </svg>
+                    <span>关于</span>
+                </button>
+            </div>
+            <button class="cancel-btn close-modal" data-modal="menuModal">取消</button>
+        </div>
+    </div>
+
+    <!-- 备份弹窗 -->
+    <div id="backupModal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>备份数据</h2>
+                <button class="icon-btn close-modal" data-modal="backupModal">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <p>备份将包含您的所有令牌数据。您可以选择使用密码保护备份文件。</p>
+                <div class="form-group">
+                    <label for="backupPassword">备份密码（可选）</label>
+                    <input type="password" id="backupPassword" placeholder="留空则不使用密码保护" autocomplete="off">
+                </div>
+                <div class="form-group">
+                    <label for="backupPasswordConfirm">确认密码</label>
+                    <input type="password" id="backupPasswordConfirm" placeholder="再次输入密码" autocomplete="off">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="secondary-btn close-modal" data-modal="backupModal">取消</button>
+                <button id="createBackupBtn" class="primary-btn">创建备份</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 恢复弹窗 -->
+    <div id="restoreModal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>恢复数据</h2>
+                <button class="icon-btn close-modal" data-modal="restoreModal">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="backup-list" id="backupList">
+                    <p class="text-center">正在加载备份列表...</p>
+                </div>
+                <div class="form-group">
+                    <label for="restorePassword">备份密码（如果有）</label>
+                    <input type="password" id="restorePassword" placeholder="输入备份密码" autocomplete="off">
+                </div>
+                <div class="form-group">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="replaceExisting">
+                        <span>替换现有令牌</span>
+                    </label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="secondary-btn close-modal" data-modal="restoreModal">取消</button>
+                <button id="doRestoreBtn" class="primary-btn" disabled>恢复</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 确认弹窗 -->
+    <div id="confirmModal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="confirmTitle">确认</h2>
+            </div>
+            <div class="modal-body">
+                <p id="confirmMessage"></p>
+            </div>
+            <div class="modal-footer">
+                <button class="secondary-btn" id="confirmCancel">取消</button>
+                <button class="primary-btn" id="confirmOk">确认</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast提示 -->
+    <div id="toast" class="toast hidden"></div>
+
+    <script src="app.js"></script>
+</body>
+</html>
