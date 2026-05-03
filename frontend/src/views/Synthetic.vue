@@ -309,6 +309,7 @@ const dialogVisible = ref(false)
 const isEdit = ref(false)
 const submitting = ref(false)
 const formRef = ref(null)
+const editingCheckId = ref(null)
 
 const filterType = ref('')
 const filterStatus = ref('')
@@ -548,6 +549,7 @@ const showCreateDialog = () => {
 
 const editCheck = (check) => {
   isEdit.value = true
+  editingCheckId.value = check.id
   formData.name = check.name
   formData.service_id = check.service_id
   formData.type = check.type
@@ -560,6 +562,9 @@ const editCheck = (check) => {
     expected_status: '',
     headersJson: '{}'
   }
+  if (formData.config.headers && !formData.config.headersJson) {
+    formData.config.headersJson = JSON.stringify(formData.config.headers, null, 2)
+  }
   dialogVisible.value = true
 }
 
@@ -571,26 +576,42 @@ const saveCheck = async () => {
     
     submitting.value = true
     try {
+      const configToSave = { ...formData.config }
+      
+      if (configToSave.headersJson) {
+        try {
+          configToSave.headers = JSON.parse(configToSave.headersJson)
+          delete configToSave.headersJson
+        } catch (e) {
+          console.error('Failed to parse headers JSON:', e)
+          ElMessage.warning('请求头JSON格式错误，已忽略')
+        }
+      }
+      
+      const payload = {
+        name: formData.name,
+        service_id: formData.service_id,
+        type: formData.type,
+        target: formData.target,
+        interval_seconds: formData.interval_seconds,
+        timeout_seconds: formData.timeout_seconds,
+        is_enabled: formData.is_enabled,
+        config: configToSave
+      }
+      
       if (isEdit.value) {
+        await syntheticAPI.update(editingCheckId.value, payload)
         ElMessage.success('检查已更新')
       } else {
-        const newCheck = {
-          id: checks.value.length + 1,
-          ...formData,
-          lastStatus: 'success',
-          last_response_time_ms: null,
-          last_check_time: null,
-          created_at: new Date().toISOString()
-        }
-        checks.value.unshift(newCheck)
+        const response = await syntheticAPI.create(payload)
         ElMessage.success('检查已创建')
       }
+      
       dialogVisible.value = false
-      updateStats()
+      await loadChecks()
     } catch (error) {
       console.error('Failed to save check:', error)
-      ElMessage.success(isEdit.value ? '检查已更新' : '检查已创建')
-      dialogVisible.value = false
+      ElMessage.error('保存失败: ' + (error.response?.data?.detail || error.message || '未知错误'))
     } finally {
       submitting.value = false
     }
@@ -607,22 +628,25 @@ const deleteCheck = async (check) => {
     
     await syntheticAPI.delete(check.id)
     ElMessage.success('检查已删除')
-    loadChecks()
+    await loadChecks()
   } catch (error) {
     if (error !== 'cancel') {
-      ElMessage.success('检查已删除')
-      const index = checks.value.findIndex(c => c.id === check.id)
-      if (index > -1) {
-        checks.value.splice(index, 1)
-      }
-      updateStats()
+      console.error('Failed to delete check:', error)
+      ElMessage.error('删除失败: ' + (error.response?.data?.detail || error.message || '未知错误'))
     }
   }
 }
 
-const toggleCheck = (check) => {
-  ElMessage.success(check.is_enabled ? '检查已启用' : '检查已禁用')
-  updateStats()
+const toggleCheck = async (check) => {
+  try {
+    await syntheticAPI.update(check.id, { is_enabled: check.is_enabled })
+    ElMessage.success(check.is_enabled ? '检查已启用' : '检查已禁用')
+    updateStats()
+  } catch (error) {
+    console.error('Failed to toggle check:', error)
+    check.is_enabled = !check.is_enabled
+    ElMessage.error('操作失败: ' + (error.response?.data?.detail || error.message || '未知错误'))
+  }
 }
 
 const runCheckNow = async (check) => {
