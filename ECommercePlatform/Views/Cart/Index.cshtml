@@ -1,0 +1,201 @@
+@model CartViewModel
+@using ECommercePlatform.Models
+@{
+    ViewData["Title"] = "Shopping Cart";
+    var cart = Model.Cart;
+    var cartItems = Model.CartItems;
+    var store = ViewData["Store"] as Store;
+    var currencySymbol = store?.CurrencySymbol ?? "¥";
+}
+
+<h1 class="h3 mb-4">Shopping Cart</h1>
+
+@if (cartItems.Any())
+{
+    <div class="row">
+        <div class="col-lg-8 mb-4">
+            <div class="card shadow-sm">
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table align-middle">
+                            <thead>
+                                <tr>
+                                    <th style="width: 120px;">Product</th>
+                                    <th>Name</th>
+                                    <th style="width: 150px;">Price</th>
+                                    <th style="width: 150px;">Quantity</th>
+                                    <th style="width: 150px;">Subtotal</th>
+                                    <th style="width: 50px;"></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in cartItems)
+                                {
+                                    <tr>
+                                        <td>
+                                            <a asp-controller="Products" asp-action="Details" asp-route-slug="@item.Product?.Slug">
+                                                @if (!string.IsNullOrEmpty(item.Product?.ThumbnailUrl))
+                                                {
+                                                    <img src="@item.Product.ThumbnailUrl" alt="@item.ProductName" class="img-fluid rounded" style="width: 80px; height: 80px; object-fit: cover;" />
+                                                }
+                                                else
+                                                {
+                                                    <div class="bg-light rounded d-flex align-items-center justify-content-center" style="width: 80px; height: 80px;">
+                                                        <i class="bi bi-image text-muted"></i>
+                                                    </div>
+                                                }
+                                            </a>
+                                        </td>
+                                        <td>
+                                            <a asp-controller="Products" asp-action="Details" asp-route-slug="@item.Product?.Slug" class="text-decoration-none text-dark">
+                                                <strong>@item.ProductName</strong>
+                                            </a>
+                                            @if (!string.IsNullOrEmpty(item.AttributesJson))
+                                            {
+                                                <div class="small text-muted">
+                                                    @item.AttributesJson
+                                                </div>
+                                            }
+                                        </td>
+                                        <td>
+                                            @currencySymbol@item.UnitPrice.ToString("F2")
+                                        </td>
+                                        <td>
+                                            <form asp-controller="Cart" asp-action="UpdateQuantity" method="post" class="d-flex">
+                                                <input type="hidden" name="cartItemId" value="@item.Id" />
+                                                <div class="input-group input-group-sm">
+                                                    <button type="button" class="btn btn-outline-secondary" onclick="document.getElementById('qty_@item.Id').value = Math.max(1, parseInt(document.getElementById('qty_@item.Id').value) - 1)">-</button>
+                                                    <input type="number" id="qty_@item.Id" name="quantity" class="form-control text-center" value="@item.Quantity" min="1" style="width: 60px;" />
+                                                    <button type="button" class="btn btn-outline-secondary" onclick="document.getElementById('qty_@item.Id').value = parseInt(document.getElementById('qty_@item.Id').value) + 1">+</button>
+                                                </div>
+                                                <button type="submit" class="btn btn-sm btn-primary ms-2">Update</button>
+                                            </form>
+                                        </td>
+                                        <td>
+                                            <strong>@currencySymbol@item.Subtotal.ToString("F2")</strong>
+                                        </td>
+                                        <td>
+                                            <form asp-controller="Cart" asp-action="RemoveFromCart" method="post">
+                                                <input type="hidden" name="cartItemId" value="@item.Id" />
+                                                <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('Are you sure you want to remove this item?');">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="card-footer bg-white">
+                    <div class="d-flex justify-content-between">
+                        <a asp-controller="Products" asp-action="Index" class="btn btn-outline-secondary">
+                            <i class="bi bi-arrow-left me-1"></i> Continue Shopping
+                        </a>
+                        <form asp-controller="Cart" asp-action="ClearCart" method="post" onsubmit="return confirm('Are you sure you want to clear your cart?');">
+                            <button type="submit" class="btn btn-outline-danger">
+                                <i class="bi bi-trash me-1"></i> Clear Cart
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-white">
+                    <h5 class="card-title mb-0">Cart Summary</h5>
+                </div>
+                <div class="card-body">
+                    <div class="d-flex justify-content-between mb-2">
+                        <span>Subtotal:</span>
+                        <span>@currencySymbol@cart?.Subtotal.ToString("F2")</span>
+                    </div>
+
+                    @if (cart?.DiscountAmount.HasValue == true && cart.DiscountAmount > 0)
+                    {
+                        <div class="d-flex justify-content-between mb-2 text-danger">
+                            <span>Discount (@cart.CouponCode):</span>
+                            <span>-@currencySymbol@cart?.DiscountAmount?.ToString("F2")</span>
+                        </div>
+                    }
+
+                    @if (cart?.ShippingCost.HasValue == true && cart.ShippingCost > 0)
+                    {
+                        <div class="d-flex justify-content-between mb-2">
+                            <span>Shipping:</span>
+                            <span>@currencySymbol@cart?.ShippingCost?.ToString("F2")</span>
+                        </div>
+                    }
+
+                    @if (cart?.TaxAmount.HasValue == true && cart.TaxAmount > 0)
+                    {
+                        <div class="d-flex justify-content-between mb-2">
+                            <span>Tax:</span>
+                            <span>@currencySymbol@cart?.TaxAmount?.ToString("F2")</span>
+                        </div>
+                    }
+
+                    <hr />
+
+                    <div class="d-flex justify-content-between h5">
+                        <strong>Total:</strong>
+                        <strong class="text-primary">@currencySymbol@cart?.Total.ToString("F2")</strong>
+                    </div>
+                </div>
+            </div>
+
+            @if (string.IsNullOrEmpty(cart?.CouponCode))
+            {
+                <div class="card shadow-sm mb-4">
+                    <div class="card-header bg-white">
+                        <h5 class="card-title mb-0">Apply Coupon</h5>
+                    </div>
+                    <div class="card-body">
+                        <form asp-controller="Cart" asp-action="ApplyCoupon" method="post">
+                            <div class="input-group">
+                                <input type="text" name="couponCode" class="form-control" placeholder="Enter coupon code" required />
+                                <button type="submit" class="btn btn-primary">Apply</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="card shadow-sm mb-4">
+                    <div class="card-header bg-white">
+                        <h5 class="card-title mb-0">Applied Coupon</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="badge bg-success">@cart.CouponCode</span>
+                            <form asp-controller="Cart" asp-action="RemoveCoupon" method="post">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            }
+
+            <a asp-controller="Cart" asp-action="Checkout" class="btn btn-primary btn-lg w-100">
+                <i class="bi bi-credit-card me-1"></i> Proceed to Checkout
+            </a>
+        </div>
+    </div>
+}
+else
+{
+    <div class="text-center py-10">
+        <div class="mb-4">
+            <i class="bi bi-cart-x" style="font-size: 5rem; color: #ccc;"></i>
+        </div>
+        <h3>Your cart is empty</h3>
+        <p class="text-muted mb-4">Looks like you haven't added any items yet.</p>
+        <a asp-controller="Products" asp-action="Index" class="btn btn-primary">
+            <i class="bi bi-shop me-1"></i> Start Shopping
+        </a>
+    </div>
+}

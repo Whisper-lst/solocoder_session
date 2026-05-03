@@ -1,0 +1,143 @@
+﻿@using ECommercePlatform.Models
+@{
+    var store = ViewData["Store"] as Store;
+    var cartItemCount = ViewData["CartItemCount"] as int? ?? 0;
+    var seoTitle = ViewData["SeoTitle"] as string ?? store?.Name ?? "ECommercePlatform";
+    var metaTags = ViewData["MetaTags"] as string;
+    var openGraphTags = ViewData["OpenGraphTags"] as string;
+    var twitterTags = ViewData["TwitterTags"] as string;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@seoTitle</title>
+    @if (!string.IsNullOrEmpty(metaTags))
+    {
+        @Html.Raw(metaTags)
+    }
+    @if (!string.IsNullOrEmpty(openGraphTags))
+    {
+        @Html.Raw(openGraphTags)
+    }
+    @if (!string.IsNullOrEmpty(twitterTags))
+    {
+        @Html.Raw(twitterTags)
+    }
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <header>
+        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
+            <div class="container-fluid">
+                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">
+                    @if (!string.IsNullOrEmpty(store?.LogoUrl))
+                    {
+                        <img src="@store.LogoUrl" alt="@store.Name" style="max-height: 40px;" />
+                    }
+                    else
+                    {
+                        <span>@(store?.Name ?? "ECommercePlatform")</span>
+                    }
+                </a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
+                        aria-expanded="false" aria-label="Toggle navigation">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
+                    <ul class="navbar-nav flex-grow-1">
+                        <li class="nav-item">
+                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link text-dark" asp-area="" asp-controller="Products" asp-action="Index">Products</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link text-dark" asp-controller="Cart" asp-action="Index">
+                                Cart
+                                @if (cartItemCount > 0)
+                                {
+                                    <span class="badge bg-primary">@cartItemCount</span>
+                                }
+                            </a>
+                        </li>
+                    </ul>
+                    <form class="d-flex" asp-controller="Products" asp-action="Index" method="get">
+                        <input class="form-control me-2" type="search" placeholder="Search products..." aria-label="Search" name="searchTerm" />
+                        <button class="btn btn-outline-primary" type="submit">Search</button>
+                    </form>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <div class="container">
+        @if (TempData["SuccessMessage"] != null)
+        {
+            <div class="alert alert-success alert-dismissible fade show" role="alert">
+                @TempData["SuccessMessage"]
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        }
+        @if (TempData["ErrorMessage"] != null)
+        {
+            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                @TempData["ErrorMessage"]
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        }
+
+        <main role="main" class="pb-3">
+            @RenderBody()
+        </main>
+    </div>
+
+    <footer class="border-top footer text-muted mt-5">
+        <div class="container">
+            <div class="row">
+                <div class="col-md-4">
+                    <h5>@(store?.Name ?? "ECommercePlatform")</h5>
+                    <p class="small">@store?.Description</p>
+                </div>
+                <div class="col-md-2">
+                    <h6>Quick Links</h6>
+                    <ul class="list-unstyled">
+                        <li><a asp-controller="Home" asp-action="Index">Home</a></li>
+                        <li><a asp-controller="Products" asp-action="Index">Products</a></li>
+                        <li><a asp-controller="Home" asp-action="Privacy">Privacy</a></li>
+                    </ul>
+                </div>
+                <div class="col-md-3">
+                    <h6>Contact</h6>
+                    <ul class="list-unstyled small">
+                        @if (!string.IsNullOrEmpty(store?.Address))
+                        {
+                            <li><i class="bi bi-geo-alt"></i> @store.Address</li>
+                        }
+                        @if (!string.IsNullOrEmpty(store?.Phone))
+                        {
+                            <li><i class="bi bi-telephone"></i> @store.Phone</li>
+                        }
+                        @if (!string.IsNullOrEmpty(store?.Email))
+                        {
+                            <li><i class="bi bi-envelope"></i> @store.Email</li>
+                        }
+                    </ul>
+                </div>
+            </div>
+            <div class="row mt-3 pt-3 border-top">
+                <div class="col text-center">
+                    &copy; @DateTime.Now.Year - @(store?.Name ?? "ECommercePlatform")
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
