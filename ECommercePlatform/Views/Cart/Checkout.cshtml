@@ -1,0 +1,280 @@
+@model CheckoutViewModel
+@using ECommercePlatform.Models
+@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+@{
+    ViewData["Title"] = "Checkout";
+    var cart = Model.Cart;
+    var cartItems = Model.CartItems;
+    var store = ViewData["Store"] as Store;
+    var currencySymbol = store?.CurrencySymbol ?? "¥";
+}
+
+<h1 class="h3 mb-4">Checkout</h1>
+
+<div class="row">
+    <div class="col-lg-8 mb-4">
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-white">
+                <h5 class="card-title mb-0">Customer Information</h5>
+            </div>
+            <div class="card-body">
+                <form asp-controller="Cart" asp-action="Checkout" method="post" id="checkoutForm">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label asp-for="CustomerName" class="form-label required">Full Name</label>
+                            <input asp-for="CustomerName" class="form-control" required />
+                            <span asp-validation-for="CustomerName" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="CustomerEmail" class="form-label required">Email</label>
+                            <input asp-for="CustomerEmail" class="form-control" type="email" required />
+                            <span asp-validation-for="CustomerEmail" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="CustomerPhone" class="form-label">Phone</label>
+                            <input asp-for="CustomerPhone" class="form-control" />
+                            <span asp-validation-for="CustomerPhone" class="text-danger small"></span>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-white">
+                <h5 class="card-title mb-0">Shipping Address</h5>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label asp-for="ShippingAddressLine1" class="form-label required">Address Line 1</label>
+                        <input asp-for="ShippingAddressLine1" class="form-control" form="checkoutForm" required />
+                        <span asp-validation-for="ShippingAddressLine1" class="text-danger small"></span>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="ShippingAddressLine2" class="form-label">Address Line 2</label>
+                        <input asp-for="ShippingAddressLine2" class="form-control" form="checkoutForm" />
+                        <span asp-validation-for="ShippingAddressLine2" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="ShippingCity" class="form-label required">City</label>
+                        <input asp-for="ShippingCity" class="form-control" form="checkoutForm" required />
+                        <span asp-validation-for="ShippingCity" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="ShippingState" class="form-label">State/Province</label>
+                        <input asp-for="ShippingState" class="form-control" form="checkoutForm" />
+                        <span asp-validation-for="ShippingState" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="ShippingPostalCode" class="form-label">Postal Code</label>
+                        <input asp-for="ShippingPostalCode" class="form-control" form="checkoutForm" />
+                        <span asp-validation-for="ShippingPostalCode" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="ShippingCountry" class="form-label required">Country</label>
+                        <select asp-for="ShippingCountry" class="form-select" form="checkoutForm" required>
+                            <option value="">Select Country</option>
+                            <option value="CN">China</option>
+                            <option value="US">United States</option>
+                            <option value="UK">United Kingdom</option>
+                            <option value="CA">Canada</option>
+                            <option value="AU">Australia</option>
+                            <option value="DE">Germany</option>
+                            <option value="FR">France</option>
+                            <option value="JP">Japan</option>
+                            <option value="KR">South Korea</option>
+                        </select>
+                        <span asp-validation-for="ShippingCountry" class="text-danger small"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-white">
+                <h5 class="card-title mb-0">Billing Address</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" asp-for="BillingSameAsShipping" id="sameAddressCheck" onchange="toggleBillingAddress()" />
+                        <label class="form-check-label" for="sameAddressCheck">
+                            Same as shipping address
+                        </label>
+                    </div>
+                </div>
+
+                <div id="billingAddressSection" style="display: @(Model.BillingSameAsShipping ? "none" : "block");">
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label asp-for="BillingAddressLine1" class="form-label required">Address Line 1</label>
+                            <input asp-for="BillingAddressLine1" class="form-control" form="checkoutForm" />
+                            <span asp-validation-for="BillingAddressLine1" class="text-danger small"></span>
+                        </div>
+                        <div class="col-12">
+                            <label asp-for="BillingAddressLine2" class="form-label">Address Line 2</label>
+                            <input asp-for="BillingAddressLine2" class="form-control" form="checkoutForm" />
+                            <span asp-validation-for="BillingAddressLine2" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="BillingCity" class="form-label">City</label>
+                            <input asp-for="BillingCity" class="form-control" form="checkoutForm" />
+                            <span asp-validation-for="BillingCity" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="BillingState" class="form-label">State/Province</label>
+                            <input asp-for="BillingState" class="form-control" form="checkoutForm" />
+                            <span asp-validation-for="BillingState" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="BillingPostalCode" class="form-label">Postal Code</label>
+                            <input asp-for="BillingPostalCode" class="form-control" form="checkoutForm" />
+                            <span asp-validation-for="BillingPostalCode" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="BillingCountry" class="form-label">Country</label>
+                            <select asp-for="BillingCountry" class="form-select" form="checkoutForm">
+                                <option value="">Select Country</option>
+                                <option value="CN">China</option>
+                                <option value="US">United States</option>
+                                <option value="UK">United Kingdom</option>
+                                <option value="CA">Canada</option>
+                                <option value="AU">Australia</option>
+                            </select>
+                            <span asp-validation-for="BillingCountry" class="text-danger small"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-white">
+                <h5 class="card-title mb-0">Payment Method</h5>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-info" role="alert">
+                    <i class="bi bi-info-circle me-2"></i>
+                    This is a demo checkout. No actual payment will be processed.
+                </div>
+                <div class="mb-3">
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="paymentMethod" id="cod" value="cod" checked />
+                        <label class="form-check-label" for="cod">
+                            <i class="bi bi-cash-stack me-2"></i>Cash on Delivery
+                        </label>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="paymentMethod" id="card" value="card" />
+                        <label class="form-check-label" for="card">
+                            <i class="bi bi-credit-card me-2"></i>Credit/Debit Card
+                        </label>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="paymentMethod" id="paypal" value="paypal" />
+                        <label class="form-check-label" for="paypal">
+                            <i class="bi bi-paypal me-2"></i>PayPal
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card shadow-sm sticky-top" style="top: 20px;">
+            <div class="card-header bg-white">
+                <h5 class="card-title mb-0">Order Summary</h5>
+            </div>
+            <div class="card-body">
+                <h6 class="mb-3">Items (@cartItems.Count)</h6>
+                @foreach (var item in cartItems)
+                {
+                    <div class="d-flex mb-3">
+                        @if (!string.IsNullOrEmpty(item.Product?.ThumbnailUrl))
+                        {
+                            <img src="@item.Product.ThumbnailUrl" alt="@item.ProductName" class="rounded me-3" style="width: 60px; height: 60px; object-fit: cover;" />
+                        }
+                        else
+                        {
+                            <div class="bg-light rounded me-3 d-flex align-items-center justify-content-center" style="width: 60px; height: 60px;">
+                                <i class="bi bi-image text-muted"></i>
+                            </div>
+                        }
+                        <div class="flex-grow-1">
+                            <div class="small fw-bold">@item.ProductName</div>
+                            <div class="small text-muted">Qty: @item.Quantity</div>
+                        </div>
+                        <div class="text-end">
+                            <div class="fw-bold">@currencySymbol@item.Subtotal.ToString("F2")</div>
+                        </div>
+                    </div>
+                }
+
+                <hr />
+
+                <div class="d-flex justify-content-between mb-2 small">
+                    <span>Subtotal:</span>
+                    <span>@currencySymbol@cart?.Subtotal.ToString("F2")</span>
+                </div>
+
+                @if (cart?.DiscountAmount.HasValue == true && cart.DiscountAmount > 0)
+                {
+                    <div class="d-flex justify-content-between mb-2 small text-danger">
+                        <span>Discount:</span>
+                        <span>-@currencySymbol@cart?.DiscountAmount?.ToString("F2")</span>
+                    </div>
+                }
+
+                <div class="d-flex justify-content-between mb-2 small">
+                    <span>Shipping:</span>
+                    <span>@(cart?.ShippingCost > 0 ? $"{currencySymbol}{cart?.ShippingCost?.ToString("F2")}" : "Free")</span>
+                </div>
+
+                <div class="d-flex justify-content-between mb-2 small">
+                    <span>Tax:</span>
+                    <span>@(cart?.TaxAmount > 0 ? $"{currencySymbol}{cart?.TaxAmount?.ToString("F2")}" : $"{currencySymbol}0.00")</span>
+                </div>
+
+                <hr />
+
+                <div class="d-flex justify-content-between h5">
+                    <strong>Total:</strong>
+                    <strong class="text-primary">@currencySymbol@cart?.Total.ToString("F2")</strong>
+                </div>
+
+                <hr />
+
+                <button type="submit" form="checkoutForm" class="btn btn-primary btn-lg w-100">
+                    <i class="bi bi-check-circle me-1"></i> Place Order
+                </button>
+
+                <p class="text-center small text-muted mt-3">
+                    <i class="bi bi-lock-fill me-1"></i>
+                    Your information is secure
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        function toggleBillingAddress() {
+            var checkbox = document.getElementById('sameAddressCheck');
+            var billingSection = document.getElementById('billingAddressSection');
+
+            if (checkbox.checked) {
+                billingSection.style.display = 'none';
+            } else {
+                billingSection.style.display = 'block';
+            }
+        }
+    </script>
+}
