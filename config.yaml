@@ -1,0 +1,46 @@
+server:
+  port: "8080"
+  mode: "debug"
+  readTimeout: 10s
+  writeTimeout: 10s
+
+database:
+  driver: "sqlite"
+  host: "localhost"
+  port: "5432"
+  user: "postgres"
+  password: "postgres"
+  dbname: "zeus-iam.db"
+  sslmode: "disable"
+  maxPool: 10
+
+jwt:
+  secret: "your-super-secret-jwt-key-change-in-production-min-32-chars"
+  accessTokenExp: 15m
+  refreshTokenExp: 24h
+  issuer: "zeus-iam"
+
+oauth2:
+  enabled: false
+  redirectURL: "http://localhost:8080/api/v1/auth/callback"
+  providers: []
+
+mfa:
+  enabled: true
+  issuer: "ZeusIAM"
+  otpDigits: 6
+  otpPeriod: 30
+
+usage:
+  billingEnabled: false
+  usageLimit: 1000
+  rateLimit: 100
+
+tenant:
+  multiTenantEnabled: true
+  isolationMode: "schema"
+
+logging:
+  level: "info"
+  format: "json"
+  output: "stdout"

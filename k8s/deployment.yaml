@@ -1,0 +1,173 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: zeus-iam
+  labels:
+    app: zeus-iam
+    version: v1
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: zeus-iam
+      version: v1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 1
+  template:
+    metadata:
+      labels:
+        app: zeus-iam
+        version: v1
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: zeus-iam
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+      containers:
+      - name: zeus-iam
+        image: zeus-iam:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: http
+          containerPort: 8080
+          protocol: TCP
+        env:
+        - name: ZEUS_SERVER_PORT
+          value: "8080"
+        - name: ZEUS_SERVER_MODE
+          value: "release"
+        - name: ZEUS_DATABASE_DRIVER
+          value: "postgres"
+        - name: ZEUS_DATABASE_HOST
+          valueFrom:
+            configMapKeyRef:
+              name: zeus-iam-config
+              key: database.host
+        - name: ZEUS_DATABASE_PORT
+          valueFrom:
+            configMapKeyRef:
+              name: zeus-iam-config
+              key: database.port
+        - name: ZEUS_DATABASE_USER
+          valueFrom:
+            secretKeyRef:
+              name: zeus-iam-secrets
+              key: database.user
+        - name: ZEUS_DATABASE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: zeus-iam-secrets
+              key: database.password
+        - name: ZEUS_DATABASE_DBNAME
+          valueFrom:
+            configMapKeyRef:
+              name: zeus-iam-config
+              key: database.dbname
+        - name: ZEUS_DATABASE_SSLMODE
+          valueFrom:
+            configMapKeyRef:
+              name: zeus-iam-config
+              key: database.sslmode
+        - name: ZEUS_JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: zeus-iam-secrets
+              key: jwt.secret
+        - name: ZEUS_JWT_ACCESS_TOKEN_EXP
+          valueFrom:
+            configMapKeyRef:
+              name: zeus-iam-config
+              key: jwt.accessTokenExp
+        - name: ZEUS_JWT_REFRESH_TOKEN_EXP
+          valueFrom:
+            configMapKeyRef:
+              name: zeus-iam-config
+              key: jwt.refreshTokenExp
+        - name: ZEUS_MFA_ENABLED
+          value: "true"
+        - name: ZEUS_TENANT_MULTI_TENANT_ENABLED
+          value: "true"
+        - name: ZEUS_LOGGING_LEVEL
+          value: "info"
+        resources:
+          requests:
+            cpu: "100m"
+            memory: "128Mi"
+          limits:
+            cpu: "500m"
+            memory: "512Mi"
+        livenessProbe:
+          httpGet:
+            path: /api/v1/health
+            port: 8080
+          initialDelaySeconds: 10
+          periodSeconds: 30
+          timeoutSeconds: 3
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /api/v1/health
+            port: 8080
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 3
+        volumeMounts:
+        - name: config-volume
+          mountPath: /app/config
+          readOnly: true
+      volumes:
+      - name: config-volume
+        configMap:
+          name: zeus-iam-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: zeus-iam
+  labels:
+    app: zeus-iam
+    version: v1
+spec:
+  type: ClusterIP
+  selector:
+    app: zeus-iam
+    version: v1
+  ports:
+  - name: http
+    port: 80
+    targetPort: 8080
+    protocol: TCP
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: zeus-iam-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: zeus-iam
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70
+  - type: Resource
+    resource:
+      name: memory
+      target:
+        type: Utilization
+        averageUtilization: 80
