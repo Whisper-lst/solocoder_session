@@ -221,11 +221,24 @@ class SoloCoder_Ecommerce_Payment {
         $payment_method = isset($_POST['payment_method']) ? sanitize_text_field($_POST['payment_method']) : '';
         $order_id       = isset($_POST['order_id']) ? absint($_POST['order_id']) : 0;
         
-        if (empty($payment_method) || empty($order_id)) {
-            wp_send_json_error(array('message' => __('无效的支付信息', 'solocoder-ecommerce')));
+        if (empty($payment_method)) {
+            wp_send_json_error(array('message' => __('请选择支付方式', 'solocoder-ecommerce')));
         }
         
-        $order = wc_get_order($order_id);
+        $order = null;
+        
+        // 如果没有订单ID或订单不存在，从购物车创建订单
+        if (empty($order_id) || !wc_get_order($order_id)) {
+            $order = $this->create_pending_order_from_cart();
+            
+            if (!$order) {
+                wp_send_json_error(array('message' => __('无法创建订单，请检查购物车', 'solocoder-ecommerce')));
+            }
+            
+            $order_id = $order->get_id();
+        } else {
+            $order = wc_get_order($order_id);
+        }
         
         if (!$order) {
             wp_send_json_error(array('message' => __('订单不存在', 'solocoder-ecommerce')));
@@ -264,6 +277,9 @@ class SoloCoder_Ecommerce_Payment {
     
     /**
      * 创建Stripe支付意图
+     * 支持两种模式：
+     * 1. 有订单ID：使用现有订单
+     * 2. 无订单ID：基于购物车创建支付意图，并创建待支付订单
      */
     public function create_payment_intent() {
         // 安全检查
@@ -272,12 +288,20 @@ class SoloCoder_Ecommerce_Payment {
         }
         
         $order_id = isset($_POST['order_id']) ? absint($_POST['order_id']) : 0;
+        $order = null;
         
-        if (empty($order_id)) {
-            wp_send_json_error(array('message' => __('无效的订单ID', 'solocoder-ecommerce')));
+        // 如果没有订单ID，基于购物车创建订单
+        if (empty($order_id) || !wc_get_order($order_id)) {
+            $order = $this->create_pending_order_from_cart();
+            
+            if (!$order) {
+                wp_send_json_error(array('message' => __('无法创建订单，请检查购物车', 'solocoder-ecommerce')));
+            }
+            
+            $order_id = $order->get_id();
+        } else {
+            $order = wc_get_order($order_id);
         }
-        
-        $order = wc_get_order($order_id);
         
         if (!$order) {
             wp_send_json_error(array('message' => __('订单不存在', 'solocoder-ecommerce')));
@@ -317,6 +341,100 @@ class SoloCoder_Ecommerce_Payment {
         } catch (Exception $e) {
             wp_send_json_error(array('message' => $e->getMessage()));
         }
+    }
+    
+    /**
+     * 从购物车创建待支付订单
+     *
+     * @return WC_Order|false
+     */
+    private function create_pending_order_from_cart() {
+        if (!WC()->cart || WC()->cart->is_empty()) {
+            return false;
+        }
+        
+        // 开始创建订单
+        $order_data = array(
+            'status'        => 'pending',
+            'customer_id'   => get_current_user_id(),
+            'created_via'   => 'solocoder-ecommerce',
+            'cart_hash'     => WC()->cart->get_cart_hash(),
+        );
+        
+        // 创建订单
+        $order_id = wc_create_order($order_data);
+        
+        if (is_wp_error($order_id)) {
+            return false;
+        }
+        
+        $order = wc_get_order($order_id);
+        
+        if (!$order) {
+            return false;
+        }
+        
+        // 添加购物车项目
+        foreach (WC()->cart->get_cart() as $cart_item_key => $values) {
+            $order->add_product(
+                $values['data'],
+                $values['quantity'],
+                array(
+                    'variation' => $values['variation'],
+                    'totals'    => array(
+                        'subtotal'     => $values['line_subtotal'],
+                        'subtotal_tax' => $values['line_subtotal_tax'],
+                        'total'        => $values['line_total'],
+                        'tax'          => $values['line_tax'],
+                    ),
+                )
+            );
+        }
+        
+        // 应用优惠券
+        foreach (WC()->cart->get_coupons() as $code => $coupon) {
+            $order->apply_coupon($code);
+        }
+        
+        // 设置费用（配送、税金等）
+        $order->set_shipping_total(WC()->cart->get_shipping_total());
+        $order->set_shipping_tax(WC()->cart->get_shipping_tax());
+        $order->set_cart_tax(WC()->cart->get_cart_contents_tax());
+        $order->set_total(WC()->cart->get_total('edit'));
+        
+        // 如果用户已登录，设置账单和配送信息
+        if (get_current_user_id() > 0) {
+            $customer = WC()->customer;
+            
+            // 设置账单信息
+            $order->set_billing_first_name($customer->get_billing_first_name());
+            $order->set_billing_last_name($customer->get_billing_last_name());
+            $order->set_billing_company($customer->get_billing_company());
+            $order->set_billing_address_1($customer->get_billing_address_1());
+            $order->set_billing_address_2($customer->get_billing_address_2());
+            $order->set_billing_city($customer->get_billing_city());
+            $order->set_billing_state($customer->get_billing_state());
+            $order->set_billing_postcode($customer->get_billing_postcode());
+            $order->set_billing_country($customer->get_billing_country());
+            $order->set_billing_phone($customer->get_billing_phone());
+            $order->set_billing_email($customer->get_billing_email());
+            
+            // 设置配送信息
+            $order->set_shipping_first_name($customer->get_shipping_first_name());
+            $order->set_shipping_last_name($customer->get_shipping_last_name());
+            $order->set_shipping_company($customer->get_shipping_company());
+            $order->set_shipping_address_1($customer->get_shipping_address_1());
+            $order->set_shipping_address_2($customer->get_shipping_address_2());
+            $order->set_shipping_city($customer->get_shipping_city());
+            $order->set_shipping_state($customer->get_shipping_state());
+            $order->set_shipping_postcode($customer->get_shipping_postcode());
+            $order->set_shipping_country($customer->get_shipping_country());
+        }
+        
+        // 保存订单
+        $order->save();
+        
+        return $order;
     }
     
     /**

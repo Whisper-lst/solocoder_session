@@ -1,6 +1,6 @@
 /**
  * AJAX工具函数
- * 用于处理WordPress AJAX请求
+ * 用于处理WordPress AJAX请求和REST API请求
  */
 
 /**
@@ -8,6 +8,16 @@
  */
 interface AjaxConfig {
     action: string;
+    data?: Record<string, any>;
+    method?: 'POST' | 'GET';
+    nonce?: string;
+}
+
+/**
+ * REST API配置接口
+ */
+interface RestApiConfig {
+    route: string;
     data?: Record<string, any>;
     method?: 'POST' | 'GET';
     nonce?: string;
@@ -83,10 +93,12 @@ function buildFormData(config: AjaxConfig): FormData {
 /**
  * 构建查询字符串
  */
-function buildQueryString(config: AjaxConfig): string {
+function buildQueryString(config: AjaxConfig | Record<string, any>): string {
     const params = new URLSearchParams();
     
-    params.append('action', config.action);
+    if ('action' in config) {
+        params.append('action', config.action);
+    }
     
     if (config.nonce) {
         params.append('nonce', config.nonce);
@@ -105,6 +117,89 @@ function buildQueryString(config: AjaxConfig): string {
     }
     
     return params.toString();
+}
+
+/**
+ * 获取REST API URL
+ */
+function getRestApiUrl(): string {
+    return window.solocoderEcommerce?.siteUrl 
+        ? `${window.solocoderEcommerce.siteUrl}/wp-json/` 
+        : '/wp-json/';
+}
+
+/**
+ * 执行REST API请求
+ */
+export async function restApi<T = any>(config: RestApiConfig): Promise<T> {
+    const { route, method = 'GET', nonce, data } = config;
+    const baseUrl = getRestApiUrl();
+    const url = `${baseUrl}${route.replace(/^\//, '')}`;
+    
+    const headers: Record<string, string> = {
+        'Accept': 'application/json',
+    };
+    
+    // 添加nonce头用于身份验证
+    if (nonce || getNonce()) {
+        headers['X-WP-Nonce'] = nonce || getNonce();
+    }
+    
+    const fetchOptions: RequestInit = {
+        method,
+        headers,
+        credentials: 'same-origin',
+    };
+    
+    try {
+        let response: Response;
+        
+        if (method === 'GET' && data) {
+            const queryString = buildQueryString({ data });
+            response = await fetch(`${url}?${queryString}`, fetchOptions);
+        } else if (method === 'POST' && data) {
+            headers['Content-Type'] = 'application/json';
+            fetchOptions.headers = headers;
+            fetchOptions.body = JSON.stringify(data);
+            response = await fetch(url, fetchOptions);
+        } else {
+            response = await fetch(url, fetchOptions);
+        }
+        
+        if (!response.ok) {
+            const errorText = await response.text();
+            let errorMessage = `HTTP error! status: ${response.status}`;
+            
+            try {
+                const errorJson = JSON.parse(errorText);
+                errorMessage = errorJson.message || errorMessage;
+            } catch {
+                // 忽略解析错误
+            }
+            
+            throw new Error(errorMessage);
+        }
+        
+        return await response.json();
+        
+    } catch (error) {
+        console.error('REST API Error:', error);
+        throw error;
+    }
+}
+
+/**
+ * REST API GET请求快捷方式
+ */
+export function restGet<T = any>(config: Omit<RestApiConfig, 'method'>): Promise<T> {
+    return restApi<T>({ ...config, method: 'GET' });
+}
+
+/**
+ * REST API POST请求快捷方式
+ */
+export function restPost<T = any>(config: Omit<RestApiConfig, 'method'>): Promise<T> {
+    return restApi<T>({ ...config, method: 'POST' });
 }
 
 /**
@@ -171,6 +266,7 @@ export function post<T = any>(config: Omit<AjaxConfig, 'method'>): Promise<AjaxR
 
 /**
  * 产品搜索
+ * 使用admin-ajax动作：solocoder_product_search
  */
 export async function searchProducts(
     searchTerm: string,
@@ -179,8 +275,8 @@ export async function searchProducts(
         category?: string;
     } = {}
 ): Promise<ProductSearchResult[]> {
-    const response = await get<ProductSearchResult[]>({
-        action: 'solocoder-ecommerce/v1/product-search',
+    const response = await get<{ results: ProductSearchResult[] }>({
+        action: 'solocoder_product_search',
         data: {
             s: searchTerm,
             limit: options.limit || 10,
@@ -188,15 +284,16 @@ export async function searchProducts(
         },
     });
     
-    return response.data;
+    return response.data?.results || response.data || [];
 }
 
 /**
  * 获取购物车数据
+ * 使用admin-ajax动作：solocoder_get_cart
  */
 export async function getCart(): Promise<CartData> {
     const response = await get<CartData>({
-        action: 'solocoder-ecommerce/v1/cart',
+        action: 'solocoder_get_cart',
     });
     
     return response.data;
@@ -204,6 +301,7 @@ export async function getCart(): Promise<CartData> {
 
 /**
  * 添加到购物车
+ * 使用admin-ajax动作：solocoder_add_to_cart
  */
 export async function addToCart(
     productId: number,
@@ -212,7 +310,7 @@ export async function addToCart(
     variation?: Record<string, string>
 ): Promise<AjaxResponse<any>> {
     return post({
-        action: 'woocommerce_ajax_add_to_cart',
+        action: 'solocoder_add_to_cart',
         data: {
             product_id: productId,
             quantity: quantity,
@@ -224,10 +322,11 @@ export async function addToCart(
 
 /**
  * 从购物车移除
+ * 使用admin-ajax动作：solocoder_remove_from_cart
  */
 export async function removeFromCart(cartItemKey: string): Promise<AjaxResponse<any>> {
     return post({
-        action: 'woocommerce_ajax_remove_from_cart',
+        action: 'solocoder_remove_from_cart',
         data: {
             cart_item_key: cartItemKey,
         },
@@ -236,13 +335,14 @@ export async function removeFromCart(cartItemKey: string): Promise<AjaxResponse<
 
 /**
  * 更新购物车数量
+ * 使用admin-ajax动作：solocoder_update_cart_quantity
  */
 export async function updateCartQuantity(
     cartItemKey: string,
     quantity: number
 ): Promise<AjaxResponse<any>> {
     return post({
-        action: 'woocommerce_ajax_update_cart',
+        action: 'solocoder_update_cart_quantity',
         data: {
             cart_item_key: cartItemKey,
             quantity: quantity,
@@ -252,10 +352,11 @@ export async function updateCartQuantity(
 
 /**
  * 应用优惠券
+ * 使用admin-ajax动作：solocoder_apply_coupon
  */
 export async function applyCoupon(couponCode: string): Promise<AjaxResponse<any>> {
     return post({
-        action: 'woocommerce_ajax_apply_coupon',
+        action: 'solocoder_apply_coupon',
         data: {
             coupon_code: couponCode,
         },
@@ -264,10 +365,11 @@ export async function applyCoupon(couponCode: string): Promise<AjaxResponse<any>
 
 /**
  * 移除优惠券
+ * 使用admin-ajax动作：solocoder_remove_coupon
  */
 export async function removeCoupon(couponCode: string): Promise<AjaxResponse<any>> {
     return post({
-        action: 'woocommerce_ajax_remove_coupon',
+        action: 'solocoder_remove_coupon',
         data: {
             coupon_code: couponCode,
         },
@@ -277,9 +379,13 @@ export async function removeCoupon(couponCode: string): Promise<AjaxResponse<any
 export default {
     getAjaxUrl,
     getNonce,
+    getRestApiUrl,
     ajax,
     get,
     post,
+    restApi,
+    restGet,
+    restPost,
     searchProducts,
     getCart,
     addToCart,

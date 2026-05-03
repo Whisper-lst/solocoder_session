@@ -472,7 +472,7 @@ class SoloCoderCheckout {
      */
     private async processStripePayment(): Promise<{ success: boolean; redirect?: string; message?: string }> {
         try {
-            // 1. 创建支付意图
+            // 1. 创建支付意图（如果没有订单ID，后端会从购物车创建订单）
             const createIntentResult = await post({
                 action: 'solocoder_create_payment_intent',
                 data: {
@@ -482,12 +482,17 @@ class SoloCoderCheckout {
             });
             
             if (!createIntentResult.success || !createIntentResult.data.clientSecret) {
-                throw new Error('创建支付意图失败');
+                throw new Error(createIntentResult.data?.message || '创建支付意图失败');
             }
             
             const clientSecret = createIntentResult.data.clientSecret;
             
-            // 2. 确认支付
+            // 2. 更新订单ID（后端可能创建了新订单）
+            if (createIntentResult.data.orderId) {
+                this.state.orderId = createIntentResult.data.orderId;
+            }
+            
+            // 3. 确认支付
             const { error, paymentIntent } = await this.stripe.confirmCardPayment(clientSecret, {
                 payment_method: {
                     card: this.cardElement,
@@ -499,9 +504,9 @@ class SoloCoderCheckout {
                 throw new Error(error.message || '支付确认失败');
             }
             
-            // 3. 处理支付结果
+            // 4. 处理支付结果
             if (paymentIntent.status === 'succeeded') {
-                // 4. 确认订单
+                // 5. 确认订单
                 const confirmResult = await post({
                     action: 'solocoder_process_payment',
                     data: {

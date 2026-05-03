@@ -10,7 +10,7 @@ module.exports = {
     admin: './assets/src/ts/admin.ts'
   },
   output: {
-    filename: isProduction ? '[name].[contenthash].js' : '[name].js',
+    filename: '[name].js',
     path: path.resolve(__dirname, 'assets/dist'),
     publicPath: '/assets/dist/',
     clean: true
@@ -59,7 +59,7 @@ module.exports = {
   },
   plugins: [
     new MiniCssExtractPlugin({
-      filename: isProduction ? '[name].[contenthash].css' : '[name].css'
+      filename: '[name].css'
     })
   ],
   devtool: isProduction ? 'source-map' : 'eval-source-map',
