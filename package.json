@@ -1,0 +1,45 @@
+{
+  "name": "solocoder-ecommerce",
+  "version": "1.0.0",
+  "description": "基于WordPress的电子商务平台",
+  "main": "index.js",
+  "scripts": {
+    "dev": "webpack --mode development --watch",
+    "build": "webpack --mode production",
+    "tsc": "tsc",
+    "lint": "eslint assets/src/**/*.ts assets/src/**/*.js",
+    "watch": "webpack --mode development --watch"
+  },
+  "keywords": [
+    "wordpress",
+    "ecommerce",
+    "woocommerce",
+    "typescript"
+  ],
+  "author": "SoloCoder",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/jquery": "^3.5.16",
+    "@types/wordpress__element": "^2.14.0",
+    "@typescript-eslint/eslint-plugin": "^5.62.0",
+    "@typescript-eslint/parser": "^5.62.0",
+    "autoprefixer": "^10.4.14",
+    "css-loader": "^6.8.1",
+    "eslint": "^8.45.0",
+    "mini-css-extract-plugin": "^2.7.6",
+    "postcss": "^8.4.27",
+    "postcss-loader": "^7.3.3",
+    "sass": "^1.64.0",
+    "sass-loader": "^13.3.2",
+    "style-loader": "^3.3.3",
+    "ts-loader": "^9.4.4",
+    "typescript": "^5.1.6",
+    "webpack": "^5.88.2",
+    "webpack-cli": "^5.1.4"
+  },
+  "dependencies": {
+    "@stripe/stripe-js": "^2.0.0",
+    "axios": "^1.4.0",
+    "jquery": "^3.7.0"
+  }
+}

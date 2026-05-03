@@ -1,0 +1,37 @@
+{
+  "compilerOptions": {
+    "target": "ES2019",
+    "module": "ESNext",
+    "lib": ["ES2019", "DOM", "DOM.Iterable"],
+    "jsx": "react",
+    "moduleResolution": "node",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "declaration": false,
+    "outDir": "./assets/dist",
+    "rootDir": "./assets/src",
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["assets/src/*"],
+      "@types/*": ["assets/src/types/*"],
+      "@utils/*": ["assets/src/utils/*"],
+      "@components/*": ["assets/src/components/*"]
+    },
+    "typeRoots": [
+      "./node_modules/@types",
+      "./assets/src/types"
+    ]
+  },
+  "include": [
+    "assets/src/**/*.ts",
+    "assets/src/**/*.tsx"
+  ],
+  "exclude": [
+    "node_modules",
+    "assets/dist",
+    "wp-content"
+  ]
+}
