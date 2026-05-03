@@ -2,6 +2,8 @@ package config
 
 import (
 	"fmt"
+	"log"
+	"strings"
 	"time"
 
 	"github.com/spf13/viper"
@@ -23,6 +25,16 @@ type ServerConfig struct {
 	Mode         string
 	ReadTimeout  time.Duration
 	WriteTimeout time.Duration
+	CORS         CORSConfig
+}
+
+type CORSConfig struct {
+	AllowedOrigins   []string
+	AllowedMethods   []string
+	AllowedHeaders   []string
+	ExposedHeaders   []string
+	AllowCredentials bool
+	MaxAge           time.Duration
 }
 
 type DatabaseConfig struct {
@@ -106,7 +118,43 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("failed to unmarshal config: %w", err)
 	}
 
+	if err := validateConfig(&cfg); err != nil {
+		return nil, err
+	}
+
 	return &cfg, nil
+}
+
+func validateConfig(cfg *Config) error {
+	defaultSecret := "default-secret-change-in-production"
+	if cfg.JWT.Secret == defaultSecret {
+		if strings.EqualFold(cfg.Server.Mode, "release") ||
+			strings.EqualFold(cfg.Server.Mode, "production") {
+			return fmt.Errorf("security violation: JWT secret must be changed from default value in production mode")
+		}
+		log.Printf("WARNING: Using default JWT secret. This is insecure and should be changed in production.")
+	}
+
+	if len(cfg.JWT.Secret) < 32 {
+		log.Printf("WARNING: JWT secret is too short (%d characters). Recommended minimum is 32 characters for security.", len(cfg.JWT.Secret))
+	}
+
+	if strings.EqualFold(cfg.Server.Mode, "release") || strings.EqualFold(cfg.Server.Mode, "production") {
+		if !isCORSConfigSecure(&cfg.Server.CORS) {
+			log.Printf("WARNING: CORS configuration may be insecure for production. Review allowed origins.")
+		}
+	}
+
+	return nil
+}
+
+func isCORSConfigSecure(cfg *CORSConfig) bool {
+	for _, origin := range cfg.AllowedOrigins {
+		if origin == "*" {
+			return false
+		}
+	}
+	return true
 }
 
 func setDefaults() {
@@ -114,6 +162,12 @@ func setDefaults() {
 	viper.SetDefault("server.mode", "debug")
 	viper.SetDefault("server.readTimeout", 10*time.Second)
 	viper.SetDefault("server.writeTimeout", 10*time.Second)
+	viper.SetDefault("server.cors.allowedOrigins", []string{"http://localhost:8080", "http://127.0.0.1:8080"})
+	viper.SetDefault("server.cors.allowedMethods", []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"})
+	viper.SetDefault("server.cors.allowedHeaders", []string{"Origin", "Content-Type", "Accept", "Authorization", "X-Tenant-ID"})
+	viper.SetDefault("server.cors.exposedHeaders", []string{"Content-Length", "Content-Type"})
+	viper.SetDefault("server.cors.allowCredentials", true)
+	viper.SetDefault("server.cors.maxAge", 12*time.Hour)
 
 	viper.SetDefault("database.driver", "sqlite")
 	viper.SetDefault("database.dbname", "zeus-iam.db")

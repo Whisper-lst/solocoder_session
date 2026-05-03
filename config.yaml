@@ -3,6 +3,28 @@ server:
   mode: "debug"
   readTimeout: 10s
   writeTimeout: 10s
+  cors:
+    allowedOrigins:
+      - "http://localhost:8080"
+      - "http://127.0.0.1:8080"
+    allowedMethods:
+      - "GET"
+      - "POST"
+      - "PUT"
+      - "PATCH"
+      - "DELETE"
+      - "OPTIONS"
+    allowedHeaders:
+      - "Origin"
+      - "Content-Type"
+      - "Accept"
+      - "Authorization"
+      - "X-Tenant-ID"
+    exposedHeaders:
+      - "Content-Length"
+      - "Content-Type"
+    allowCredentials: true
+    maxAge: 12h
 
 database:
   driver: "sqlite"

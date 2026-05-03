@@ -66,14 +66,28 @@ func New(cfg *config.Config) (*Server, error) {
 	router.Use(gin.Logger())
 	router.Use(gin.Recovery())
 
-	router.Use(cors.New(cors.Config{
-		AllowOrigins:     []string{"*"},
-		AllowMethods:     []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
-		AllowHeaders:     []string{"Origin", "Content-Type", "Accept", "Authorization", "X-Tenant-ID"},
-		ExposeHeaders:    []string{"Content-Length", "Content-Type"},
-		AllowCredentials: true,
-		MaxAge:           12 * time.Hour,
-	}))
+	corsConfig := cors.DefaultConfig()
+
+	if len(cfg.Server.CORS.AllowedOrigins) > 0 {
+		corsConfig.AllowOrigins = cfg.Server.CORS.AllowedOrigins
+	}
+
+	if len(cfg.Server.CORS.AllowedMethods) > 0 {
+		corsConfig.AllowMethods = cfg.Server.CORS.AllowedMethods
+	}
+
+	if len(cfg.Server.CORS.AllowedHeaders) > 0 {
+		corsConfig.AllowHeaders = cfg.Server.CORS.AllowedHeaders
+	}
+
+	if len(cfg.Server.CORS.ExposedHeaders) > 0 {
+		corsConfig.ExposeHeaders = cfg.Server.CORS.ExposedHeaders
+	}
+
+	corsConfig.AllowCredentials = cfg.Server.CORS.AllowCredentials
+	corsConfig.MaxAge = cfg.Server.CORS.MaxAge
+
+	router.Use(cors.New(corsConfig))
 
 	userService := user.NewService(db, cfg)
 	authService := auth.NewJWTService(db, cfg)
@@ -104,8 +118,11 @@ func New(cfg *config.Config) (*Server, error) {
 }
 
 func (s *Server) setupRoutes() {
-	authMiddleware := middleware.AuthMiddleware(s.authService)
-	optionalAuthMiddleware := middleware.OptionalAuthMiddleware(s.authService)
+	mwFactory := middleware.NewMiddlewareFactory(s.authService, s.authorizationService)
+	authMiddleware := mwFactory.AuthMiddleware()
+	optionalAuthMiddleware := mwFactory.OptionalAuthMiddleware()
+
+	_ = mwFactory
 
 	webPath := getWebStaticPath()
 	if webPath != "" {

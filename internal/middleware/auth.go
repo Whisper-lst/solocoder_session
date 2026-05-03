@@ -4,8 +4,10 @@ import (
 	"net/http"
 	"strings"
 	"zeus-iam/internal/auth"
+	"zeus-iam/internal/authorization"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 )
 
 func AuthMiddleware(jwtService *auth.JWTService) gin.HandlerFunc {
@@ -132,6 +134,82 @@ func RequireRole(roles ...string) gin.HandlerFunc {
 	}
 }
 
+type MiddlewareFactory struct {
+	authService *auth.JWTService
+	authzService *authorization.Service
+}
+
+func NewMiddlewareFactory(authService *auth.JWTService, authzService *authorization.Service) *MiddlewareFactory {
+	return &MiddlewareFactory{
+		authService:  authService,
+		authzService: authzService,
+	}
+}
+
+func (mf *MiddlewareFactory) AuthMiddleware() gin.HandlerFunc {
+	return AuthMiddleware(mf.authService)
+}
+
+func (mf *MiddlewareFactory) OptionalAuthMiddleware() gin.HandlerFunc {
+	return OptionalAuthMiddleware(mf.authService)
+}
+
+func (mf *MiddlewareFactory) RequirePermission(resource string, action string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		isSuperuser, exists := c.Get("is_superuser")
+		if exists {
+			if superuser, ok := isSuperuser.(bool); ok && superuser {
+				c.Next()
+				return
+			}
+		}
+
+		if mf.authzService == nil {
+			c.JSON(http.StatusForbidden, gin.H{"error": "authorization service not available"})
+			c.Abort()
+			return
+		}
+
+		userIDStr := c.GetString("user_id")
+		tenantIDStr := c.GetString("tenant_id")
+
+		userID, err := uuid.Parse(userIDStr)
+		if err != nil {
+			c.JSON(http.StatusForbidden, gin.H{"error": "invalid user context"})
+			c.Abort()
+			return
+		}
+
+		tenantID, err := uuid.Parse(tenantIDStr)
+		if err != nil {
+			c.JSON(http.StatusForbidden, gin.H{"error": "invalid tenant context"})
+			c.Abort()
+			return
+		}
+
+		allowed, err := mf.authzService.CheckAccess(&authorization.CheckAccessRequest{
+			UserID:   userID,
+			TenantID: tenantID,
+			Resource: resource,
+			Action:   action,
+		})
+
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "permission check failed"})
+			c.Abort()
+			return
+		}
+
+		if !allowed {
+			c.JSON(http.StatusForbidden, gin.H{"error": "insufficient permissions"})
+			c.Abort()
+			return
+		}
+
+		c.Next()
+	}
+}
+
 func RequirePermission(resource string, action string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		isSuperuser, exists := c.Get("is_superuser")
@@ -142,7 +220,9 @@ func RequirePermission(resource string, action string) gin.HandlerFunc {
 			}
 		}
 
-		c.JSON(http.StatusForbidden, gin.H{"error": "insufficient permissions"})
+		c.JSON(http.StatusForbidden, gin.H{
+			"error": "insufficient permissions - use MiddlewareFactory.RequirePermission for full permission checking",
+		})
 		c.Abort()
 	}
 }

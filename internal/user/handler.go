@@ -2,6 +2,7 @@ package user
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -203,13 +204,20 @@ func (h *Handler) List(c *gin.Context) {
 	}
 
 	if pageStr := c.Query("page"); pageStr != "" {
-		var page int
-		if _, err := http.ParseCookie("page=" + pageStr); err == nil {
-			// parse manually
+		if page, err := strconv.Atoi(pageStr); err == nil {
+			if page > 0 {
+				req.Page = page
+			}
 		}
 	}
 	if pageSizeStr := c.Query("page_size"); pageSizeStr != "" {
-		// parse
+		if pageSize, err := strconv.Atoi(pageSizeStr); err == nil {
+			if pageSize > 0 && pageSize <= 100 {
+				req.PageSize = pageSize
+			} else if pageSize > 100 {
+				req.PageSize = 100
+			}
+		}
 	}
 
 	if status := c.Query("status"); status != "" {
