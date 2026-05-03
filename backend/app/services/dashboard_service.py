@@ -1,0 +1,423 @@
+from datetime import datetime
+from typing import List, Optional, Dict, Any
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select, func, and_, or_, desc
+from app.models.dashboard import Dashboard, Widget
+from app.core.database import get_redis
+import json
+
+class DashboardService:
+    """仪表盘服务类，负责仪表盘和组件的管理"""
+    
+    def __init__(self, db: AsyncSession):
+        self.db = db
+        self.redis = get_redis()
+    
+    async def create_dashboard(self, name: str, description: Optional[str] = None, 
+                                layout: Optional[List[Dict]] = None, 
+                                widgets: Optional[List[Dict]] = None,
+                                is_default: int = 0) -> Dashboard:
+        """创建仪表盘"""
+        dashboard = Dashboard(
+            name=name,
+            description=description,
+            layout=layout or [],
+            widgets=widgets or [],
+            is_default=is_default
+        )
+        
+        self.db.add(dashboard)
+        await self.db.commit()
+        await self.db.refresh(dashboard)
+        
+        return dashboard
+    
+    async def get_dashboard_by_id(self, dashboard_id: int) -> Optional[Dashboard]:
+        """根据 ID 获取仪表盘"""
+        result = await self.db.execute(
+            select(Dashboard).where(Dashboard.id == dashboard_id)
+        )
+        return result.scalar_one_or_none()
+    
+    async def get_default_dashboard(self) -> Optional[Dashboard]:
+        """获取默认仪表盘"""
+        result = await self.db.execute(
+            select(Dashboard).where(Dashboard.is_default == 1).limit(1)
+        )
+        return result.scalar_one_or_none()
+    
+    async def get_all_dashboards(self) -> List[Dashboard]:
+        """获取所有仪表盘"""
+        result = await self.db.execute(
+            select(Dashboard).order_by(desc(Dashboard.created_at))
+        )
+        return result.scalars().all()
+    
+    async def update_dashboard(self, dashboard_id: int, 
+                                name: Optional[str] = None,
+                                description: Optional[str] = None,
+                                layout: Optional[List[Dict]] = None,
+                                widgets: Optional[List[Dict]] = None,
+                                is_default: Optional[int] = None) -> Optional[Dashboard]:
+        """更新仪表盘"""
+        dashboard = await self.get_dashboard_by_id(dashboard_id)
+        if not dashboard:
+            return None
+        
+        # 如果设置为默认，先取消其他仪表盘的默认状态
+        if is_default == 1:
+            await self._clear_default_dashboards()
+        
+        if name is not None:
+            dashboard.name = name
+        if description is not None:
+            dashboard.description = description
+        if layout is not None:
+            dashboard.layout = layout
+        if widgets is not None:
+            dashboard.widgets = widgets
+        if is_default is not None:
+            dashboard.is_default = is_default
+        
+        dashboard.updated_at = datetime.utcnow()
+        
+        await self.db.commit()
+        await self.db.refresh(dashboard)
+        
+        return dashboard
+    
+    async def _clear_default_dashboards(self):
+        """清除所有仪表盘的默认状态"""
+        result = await self.db.execute(
+            select(Dashboard).where(Dashboard.is_default == 1)
+        )
+        default_dashboards = result.scalars().all()
+        
+        for dashboard in default_dashboards:
+            dashboard.is_default = 0
+        
+        await self.db.commit()
+    
+    async def delete_dashboard(self, dashboard_id: int) -> bool:
+        """删除仪表盘"""
+        dashboard = await self.get_dashboard_by_id(dashboard_id)
+        if not dashboard:
+            return False
+        
+        # 同时删除关联的组件
+        await self.db.execute(
+            Widget.__table__.delete().where(Widget.dashboard_id == dashboard_id)
+        )
+        
+        await self.db.delete(dashboard)
+        await self.db.commit()
+        
+        return True
+    
+    async def create_widget(self, dashboard_id: int, widget_type: str, title: str,
+                             query: str, config: Optional[Dict] = None,
+                             position: Optional[Dict] = None) -> Optional[Widget]:
+        """创建组件"""
+        dashboard = await self.get_dashboard_by_id(dashboard_id)
+        if not dashboard:
+            return None
+        
+        widget = Widget(
+            dashboard_id=dashboard_id,
+            type=widget_type,
+            title=title,
+            query=query,
+            config=config or {},
+            position=position or {}
+        )
+        
+        self.db.add(widget)
+        await self.db.commit()
+        await self.db.refresh(widget)
+        
+        return widget
+    
+    async def get_widget_by_id(self, widget_id: int) -> Optional[Widget]:
+        """根据 ID 获取组件"""
+        result = await self.db.execute(
+            select(Widget).where(Widget.id == widget_id)
+        )
+        return result.scalar_one_or_none()
+    
+    async def get_widgets_by_dashboard(self, dashboard_id: int) -> List[Widget]:
+        """获取仪表盘的所有组件"""
+        result = await self.db.execute(
+            select(Widget).where(Widget.dashboard_id == dashboard_id)
+            .order_by(Widget.id)
+        )
+        return result.scalars().all()
+    
+    async def update_widget(self, widget_id: int,
+                             widget_type: Optional[str] = None,
+                             title: Optional[str] = None,
+                             query: Optional[str] = None,
+                             config: Optional[Dict] = None,
+                             position: Optional[Dict] = None) -> Optional[Widget]:
+        """更新组件"""
+        widget = await self.get_widget_by_id(widget_id)
+        if not widget:
+            return None
+        
+        if widget_type is not None:
+            widget.type = widget_type
+        if title is not None:
+            widget.title = title
+        if query is not None:
+            widget.query = query
+        if config is not None:
+            widget.config = config
+        if position is not None:
+            widget.position = position
+        
+        widget.updated_at = datetime.utcnow()
+        
+        await self.db.commit()
+        await self.db.refresh(widget)
+        
+        return widget
+    
+    async def delete_widget(self, widget_id: int) -> bool:
+        """删除组件"""
+        widget = await self.get_widget_by_id(widget_id)
+        if not widget:
+            return False
+        
+        await self.db.delete(widget)
+        await self.db.commit()
+        
+        return True
+    
+    async def get_dashboard_data(self, dashboard_id: int) -> Optional[Dict[str, Any]]:
+        """获取仪表盘完整数据（包含组件）"""
+        dashboard = await self.get_dashboard_by_id(dashboard_id)
+        if not dashboard:
+            return None
+        
+        widgets = await self.get_widgets_by_dashboard(dashboard_id)
+        
+        return {
+            "dashboard": dashboard.to_dict(),
+            "widgets": [widget.to_dict() for widget in widgets]
+        }
+    
+    async def execute_widget_query(self, widget_id: int) -> Optional[Dict[str, Any]]:
+        """执行组件的查询并返回结果"""
+        widget = await self.get_widget_by_id(widget_id)
+        if not widget:
+            return None
+        
+        # 这里应该使用 query_service 执行查询
+        # 简化实现，返回模拟数据
+        
+        # 检查缓存
+        cache_key = f"widget:cache:{widget_id}"
+        if self.redis:
+            cached = await self.redis.get(cache_key)
+            if cached:
+                return json.loads(cached)
+        
+        # 模拟查询结果
+        # 实际应该使用 query_service.execute_query()
+        result = {
+            "widget_id": widget_id,
+            "title": widget.title,
+            "type": widget.type,
+            "query": widget.query,
+            "config": widget.config,
+            "data": self._generate_mock_data(widget.type, widget.config)
+        }
+        
+        # 缓存结果（5分钟）
+        if self.redis:
+            await self.redis.setex(cache_key, 300, json.dumps(result, default=str))
+        
+        return result
+    
+    def _generate_mock_data(self, widget_type: str, config: Dict) -> Any:
+        """生成模拟数据"""
+        import random
+        
+        if widget_type == "line_chart":
+            # 折线图数据
+            labels = ["1月", "2月", "3月", "4月", "5月", "6月"]
+            datasets = []
+            
+            series_count = config.get("series_count", 1)
+            for i in range(series_count):
+                data = [random.randint(10, 100) for _ in range(len(labels))]
+                datasets.append({
+                    "label": f"系列 {i + 1}",
+                    "data": data
+                })
+            
+            return {"labels": labels, "datasets": datasets}
+        
+        elif widget_type == "bar_chart":
+            # 柱状图数据
+            labels = ["A", "B", "C", "D", "E"]
+            data = [random.randint(20, 80) for _ in range(len(labels))]
+            
+            return {"labels": labels, "data": data}
+        
+        elif widget_type == "pie_chart":
+            # 饼图数据
+            labels = ["日志", "指标", "追踪", "警报"]
+            data = [random.randint(10, 50) for _ in range(len(labels))]
+            
+            return {"labels": labels, "data": data}
+        
+        elif widget_type == "stat_card":
+            # 统计卡片数据
+            value = random.randint(100, 10000)
+            change = random.uniform(-20, 20)
+            
+            return {
+                "value": value,
+                "change": round(change, 2),
+                "change_type": "increase" if change >= 0 else "decrease"
+            }
+        
+        elif widget_type == "table":
+            # 表格数据
+            columns = ["时间", "服务", "状态", "响应时间"]
+            rows = []
+            
+            for i in range(5):
+                rows.append([
+                    f"2024-01-{10 + i:02d} 10:{random.randint(0, 59):02d}",
+                    random.choice(["api-gateway", "user-service", "order-service", "payment-service"]),
+                    random.choice(["正常", "警告", "错误"]),
+                    f"{random.randint(10, 500)}ms"
+                ])
+            
+            return {"columns": columns, "rows": rows}
+        
+        elif widget_type == "gauge":
+            # 仪表盘数据
+            value = random.randint(0, 100)
+            thresholds = config.get("thresholds", {"warning": 60, "critical": 80})
+            
+            status = "normal"
+            if value >= thresholds["critical"]:
+                status = "critical"
+            elif value >= thresholds["warning"]:
+                status = "warning"
+            
+            return {
+                "value": value,
+                "max": 100,
+                "status": status,
+                "thresholds": thresholds
+            }
+        
+        else:
+            # 默认返回空数据
+            return {}
+    
+    async def get_dashboard_stats(self) -> Dict[str, Any]:
+        """获取仪表盘统计信息"""
+        # 统计仪表盘数量
+        dashboard_count = await self.db.execute(
+            select(func.count(Dashboard.id))
+        )
+        total_dashboards = dashboard_count.scalar() or 0
+        
+        # 统计组件数量
+        widget_count = await self.db.execute(
+            select(func.count(Widget.id))
+        )
+        total_widgets = widget_count.scalar() or 0
+        
+        # 获取默认仪表盘
+        default_dashboard = await self.get_default_dashboard()
+        
+        return {
+            "total_dashboards": total_dashboards,
+            "total_widgets": total_widgets,
+            "has_default_dashboard": default_dashboard is not None,
+            "default_dashboard_id": default_dashboard.id if default_dashboard else None
+        }
+    
+    async def create_default_dashboard(self) -> Dashboard:
+        """创建默认仪表盘"""
+        # 清除现有默认仪表盘
+        await self._clear_default_dashboards()
+        
+        # 创建默认仪表盘
+        dashboard = await self.create_dashboard(
+            name="系统概览",
+            description="系统默认仪表盘，展示关键监控指标",
+            is_default=1,
+            widgets=[],
+            layout=[]
+        )
+        
+        # 添加默认组件
+        default_widgets = [
+            {
+                "type": "stat_card",
+                "title": "活跃服务",
+                "query": "SELECT COUNT(*) FROM metrics WHERE timestamp > NOW() - INTERVAL '5 minutes'",
+                "config": {"icon": "server"},
+                "position": {"x": 0, "y": 0, "w": 3, "h": 2}
+            },
+            {
+                "type": "stat_card",
+                "title": "错误日志",
+                "query": "SELECT COUNT(*) FROM logs WHERE level = 'error' AND timestamp > NOW() - INTERVAL '1 hour'",
+                "config": {"icon": "alert-circle"},
+                "position": {"x": 3, "y": 0, "w": 3, "h": 2}
+            },
+            {
+                "type": "stat_card",
+                "title": "活跃警报",
+                "query": "SELECT COUNT(*) FROM alert_history WHERE status = 'firing'",
+                "config": {"icon": "bell"},
+                "position": {"x": 6, "y": 0, "w": 3, "h": 2}
+            },
+            {
+                "type": "stat_card",
+                "title": "平均响应时间",
+                "query": "SELECT AVG(duration) FROM spans WHERE start_time > NOW() - INTERVAL '5 minutes'",
+                "config": {"icon": "clock"},
+                "position": {"x": 9, "y": 0, "w": 3, "h": 2}
+            },
+            {
+                "type": "line_chart",
+                "title": "请求趋势",
+                "query": "SELECT timestamp, value FROM metrics WHERE name = 'requests_total' ORDER BY timestamp DESC LIMIT 100",
+                "config": {"series_count": 1},
+                "position": {"x": 0, "y": 2, "w": 6, "h": 4}
+            },
+            {
+                "type": "pie_chart",
+                "title": "日志级别分布",
+                "query": "SELECT level, COUNT(*) FROM logs GROUP BY level",
+                "config": {},
+                "position": {"x": 6, "y": 2, "w": 6, "h": 4}
+            },
+            {
+                "type": "table",
+                "title": "最近告警",
+                "query": "SELECT title, severity, status, created_at FROM alert_history ORDER BY created_at DESC LIMIT 10",
+                "config": {},
+                "position": {"x": 0, "y": 6, "w": 12, "h": 4}
+            }
+        ]
+        
+        for widget_data in default_widgets:
+            await self.create_widget(
+                dashboard_id=dashboard.id,
+                widget_type=widget_data["type"],
+                title=widget_data["title"],
+                query=widget_data["query"],
+                config=widget_data["config"],
+                position=widget_data["position"]
+            )
+        
+        return dashboard
