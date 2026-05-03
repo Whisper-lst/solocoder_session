@@ -9,6 +9,7 @@ import '../scss/main.scss';
 // 导入工具函数
 import { debounce, throttle, scrollToTop, isInViewport } from '../utils/helpers';
 import { getCart, addToCart, searchProducts } from '../utils/ajax';
+import { escapeHtml, escapeHtmlAttr } from '../utils/security';
 
 // 主类
 class SoloCoderEcommerce {
@@ -36,6 +37,14 @@ class SoloCoderEcommerce {
         mobileMenuToggle?: HTMLElement;
         mobileMenu?: HTMLElement;
     };
+    
+    // 定时器引用
+    private timers: {
+        cartUpdateInterval?: number | null;
+        notificationTimeout?: number | null;
+        buttonTimeouts: Map<HTMLElement, number>;
+        animationTimeouts: Set<number>;
+    };
 
     constructor() {
         // 默认配置
@@ -53,6 +62,17 @@ class SoloCoderEcommerce {
         };
         
         this.elements = {};
+        
+        // 初始化定时器引用
+        this.timers = {
+            cartUpdateInterval: null,
+            notificationTimeout: null,
+            buttonTimeouts: new Map(),
+            animationTimeouts: new Set(),
+        };
+        
+        // 绑定清理方法到页面卸载
+        window.addEventListener('beforeunload', () => this.cleanup());
         
         // 初始化
         this.init();
@@ -189,8 +209,8 @@ class SoloCoderEcommerce {
         // 获取初始购物车数量
         this.updateCartCount();
         
-        // 定时更新购物车数据
-        setInterval(() => {
+        // 定时更新购物车数据（保存引用以便清理）
+        this.timers.cartUpdateInterval = window.setInterval(() => {
             this.updateCartCount();
         }, this.config.cartUpdateInterval);
         
@@ -220,11 +240,16 @@ class SoloCoderEcommerce {
             if (this.elements.cartCount) {
                 this.elements.cartCount.textContent = String(this.state.cartCount);
                 
-                // 添加动画效果
+                // 先清除之前的动画定时器
+                this.clearAnimationTimeouts();
+                
+                // 添加动画效果（保存定时器引用）
                 this.elements.cartCount.classList.add('pulse');
-                setTimeout(() => {
+                const timeout = window.setTimeout(() => {
                     this.elements.cartCount?.classList.remove('pulse');
+                    this.timers.animationTimeouts.delete(timeout);
                 }, 500);
+                this.timers.animationTimeouts.add(timeout);
             }
         } catch (error) {
             console.error('Failed to update cart count:', error);
@@ -241,6 +266,9 @@ class SoloCoderEcommerce {
         if (!productId) {
             return;
         }
+        
+        // 清除该按钮之前的定时器
+        this.clearButtonTimeout(button);
         
         // 显示加载状态
         const originalText = button.textContent;
@@ -265,12 +293,14 @@ class SoloCoderEcommerce {
                 // 显示通知
                 this.showCartNotification();
                 
-                // 恢复按钮状态
-                setTimeout(() => {
+                // 恢复按钮状态（保存定时器引用）
+                const timeout = window.setTimeout(() => {
                     button.textContent = originalText;
                     button.classList.remove('loading', 'success');
                     button.removeAttribute('disabled');
+                    this.timers.buttonTimeouts.delete(button);
                 }, 2000);
+                this.timers.buttonTimeouts.set(button, timeout);
             }
         } catch (error) {
             console.error('Failed to add to cart:', error);
@@ -278,11 +308,14 @@ class SoloCoderEcommerce {
             button.textContent = themeData.i18n.error;
             button.classList.add('error');
             
-            setTimeout(() => {
+            // 恢复按钮状态（保存定时器引用）
+            const timeout = window.setTimeout(() => {
                 button.textContent = originalText;
                 button.classList.remove('loading', 'error');
                 button.removeAttribute('disabled');
+                this.timers.buttonTimeouts.delete(button);
             }, 2000);
+            this.timers.buttonTimeouts.set(button, timeout);
         }
     }
     
@@ -290,8 +323,14 @@ class SoloCoderEcommerce {
      * 显示购物车通知
      */
     private showCartNotification(): void {
+        // 清除之前的通知定时器
+        if (this.timers.notificationTimeout) {
+            window.clearTimeout(this.timers.notificationTimeout);
+            this.timers.notificationTimeout = null;
+        }
+        
         // 检查是否已有通知
-        let notification = document.querySelector('.cart-notification');
+        let notification = document.querySelector('.cart-notification') as HTMLElement;
         
         if (!notification) {
             notification = document.createElement('div');
@@ -303,8 +342,10 @@ class SoloCoderEcommerce {
         notification.textContent = themeData.i18n.addedToCart;
         notification.classList.add('show');
         
-        setTimeout(() => {
+        // 保存定时器引用以便清理
+        this.timers.notificationTimeout = window.setTimeout(() => {
             notification?.classList.remove('show');
+            this.timers.notificationTimeout = null;
         }, 3000);
     }
     
@@ -347,18 +388,36 @@ class SoloCoderEcommerce {
         const themeData = window.solocoderEcommerce;
         
         if (results.length === 0) {
-            this.elements.searchResults.innerHTML = `<div class="no-results">${themeData.i18n.noProducts}</div>`;
+            this.elements.searchResults.innerHTML = `<div class="no-results">${escapeHtml(themeData.i18n.noProducts)}</div>`;
         } else {
-            this.elements.searchResults.innerHTML = results.map(product => `
-                <a href="${product.permalink}" class="search-result-item">
-                    ${product.thumbnail ? `<img src="${product.thumbnail}" alt="${product.title}">` : ''}
+            this.elements.searchResults.innerHTML = results.map(product => {
+                const title = escapeHtml(product.title || '');
+                const price = escapeHtml(product.price || '');
+                const thumbnail = product.thumbnail || '';
+                const permalink = product.permalink || '#';
+                
+                const isSafeThumbnail = thumbnail.startsWith('http://') || 
+                                        thumbnail.startsWith('https://') || 
+                                        thumbnail.startsWith('/') ||
+                                        thumbnail.startsWith('data:image/');
+                
+                const isSafePermalink = permalink.startsWith('http://') || 
+                                         permalink.startsWith('https://') || 
+                                         permalink.startsWith('/');
+                
+                const safeThumbnail = isSafeThumbnail ? escapeHtmlAttr(thumbnail) : '';
+                const safePermalink = isSafePermalink ? escapeHtmlAttr(permalink) : '#';
+                
+                return `
+                <a href="${safePermalink}" class="search-result-item">
+                    ${safeThumbnail ? `<img src="${safeThumbnail}" alt="${escapeHtmlAttr(title)}">` : ''}
                     <div class="search-result-info">
-                        <h4 class="search-result-title">${product.title}</h4>
-                        <div class="search-result-price">${product.price}</div>
-                        ${product.rating > 0 ? `<div class="search-result-rating">★ ${product.rating} (${product.review_count})</div>` : ''}
+                        <h4 class="search-result-title">${title}</h4>
+                        <div class="search-result-price">${price}</div>
+                        ${product.rating > 0 ? `<div class="search-result-rating">★ ${escapeHtml(String(product.rating))} (${escapeHtml(String(product.review_count))})</div>` : ''}
                     </div>
                 </a>
-            `).join('');
+            `}).join('');
         }
         
         this.showSearchResults();
@@ -528,6 +587,54 @@ class SoloCoderEcommerce {
      */
     public getConfig(): { cartUpdateInterval: number; searchDelay: number; scrollThreshold: number } {
         return { ...this.config };
+    }
+    
+    /**
+     * 清理所有定时器
+     * 在页面卸载或组件销毁时调用
+     */
+    public cleanup(): void {
+        // 清理购物车更新定时器
+        if (this.timers.cartUpdateInterval) {
+            window.clearInterval(this.timers.cartUpdateInterval);
+            this.timers.cartUpdateInterval = null;
+        }
+        
+        // 清理通知定时器
+        if (this.timers.notificationTimeout) {
+            window.clearTimeout(this.timers.notificationTimeout);
+            this.timers.notificationTimeout = null;
+        }
+        
+        // 清理所有按钮定时器
+        this.timers.buttonTimeouts.forEach((timeout, button) => {
+            window.clearTimeout(timeout);
+            this.timers.buttonTimeouts.delete(button);
+        });
+        
+        // 清理所有动画定时器
+        this.clearAnimationTimeouts();
+    }
+    
+    /**
+     * 清除特定按钮的定时器
+     */
+    private clearButtonTimeout(button: HTMLElement): void {
+        const existingTimeout = this.timers.buttonTimeouts.get(button);
+        if (existingTimeout) {
+            window.clearTimeout(existingTimeout);
+            this.timers.buttonTimeouts.delete(button);
+        }
+    }
+    
+    /**
+     * 清除所有动画定时器
+     */
+    private clearAnimationTimeouts(): void {
+        this.timers.animationTimeouts.forEach(timeout => {
+            window.clearTimeout(timeout);
+        });
+        this.timers.animationTimeouts.clear();
     }
 }
 

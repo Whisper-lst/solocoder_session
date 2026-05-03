@@ -3,6 +3,8 @@
  * 用于处理WordPress AJAX请求和REST API请求
  */
 
+import { errorHandler, ErrorType, AppError } from './helpers';
+
 /**
  * AJAX请求配置接口
  */
@@ -169,22 +171,66 @@ export async function restApi<T = any>(config: RestApiConfig): Promise<T> {
         if (!response.ok) {
             const errorText = await response.text();
             let errorMessage = `HTTP error! status: ${response.status}`;
+            let errorCode: string | undefined;
+            let errorType = ErrorType.SERVER_ERROR;
             
+            // 尝试解析JSON错误
             try {
                 const errorJson = JSON.parse(errorText);
                 errorMessage = errorJson.message || errorMessage;
+                errorCode = errorJson.code;
+                
+                // 根据错误代码判断类型
+                if (errorCode === 'rest_forbidden' || errorCode === 'rest_cannot_create' || response.status === 401 || response.status === 403) {
+                    errorType = ErrorType.AUTH_ERROR;
+                } else if (errorCode === 'rest_invalid_param' || response.status === 400) {
+                    errorType = ErrorType.VALIDATION_ERROR;
+                } else if (response.status === 404) {
+                    errorType = ErrorType.NETWORK_ERROR;
+                }
             } catch {
                 // 忽略解析错误
             }
             
-            throw new Error(errorMessage);
+            throw errorHandler.handle(
+                new AppError(errorMessage, errorType, {
+                    code: errorCode || `HTTP_${response.status}`,
+                    details: {
+                        route,
+                        method,
+                        status: response.status,
+                    },
+                }),
+                'REST API Request'
+            );
         }
         
         return await response.json();
         
     } catch (error) {
-        console.error('REST API Error:', error);
-        throw error;
+        if (error instanceof AppError) {
+            throw error;
+        }
+        
+        let errorType = ErrorType.UNKNOWN_ERROR;
+        let errorMessage = 'REST API请求失败';
+        
+        if (error instanceof TypeError && error.message.includes('fetch')) {
+            errorType = ErrorType.NETWORK_ERROR;
+            errorMessage = '网络连接失败，请检查网络';
+        } else if (error instanceof Error) {
+            errorMessage = error.message;
+        }
+        
+        throw errorHandler.handle(
+            new AppError(errorMessage, errorType, {
+                details: {
+                    route,
+                    originalError: error instanceof Error ? error.message : String(error),
+                },
+            }),
+            'REST API Error'
+        );
     }
 }
 
@@ -232,21 +278,94 @@ export async function ajax<T = any>(config: AjaxConfig): Promise<AjaxResponse<T>
             });
         }
         
+        // 处理HTTP错误
         if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status}`);
+            let errorType = ErrorType.SERVER_ERROR;
+            let errorMessage = `服务器错误 (${response.status})`;
+            
+            if (response.status === 401 || response.status === 403) {
+                errorType = ErrorType.AUTH_ERROR;
+                errorMessage = '认证失败，请重新登录';
+            } else if (response.status === 404) {
+                errorType = ErrorType.NETWORK_ERROR;
+                errorMessage = '请求的资源不存在';
+            } else if (response.status >= 500) {
+                errorType = ErrorType.SERVER_ERROR;
+                errorMessage = '服务器内部错误';
+            }
+            
+            throw errorHandler.handle(
+                new AppError(errorMessage, errorType, {
+                    code: `HTTP_${response.status}`,
+                    details: {
+                        action: mergedConfig.action,
+                        method: mergedConfig.method,
+                        status: response.status,
+                    },
+                }),
+                'AJAX Request'
+            );
         }
         
         const result = await response.json();
         
+        // 处理业务逻辑错误
         if (!result.success) {
-            throw new Error(result.data?.message || result.message || 'Request failed');
+            const errorMessage = result.data?.message || result.message || '请求失败';
+            const errorCode = result.data?.code || result.code;
+            
+            // 尝试判断错误类型
+            let errorType = ErrorType.UNKNOWN_ERROR;
+            
+            if (errorMessage.includes('登录') || errorMessage.includes('认证') || errorMessage.includes('权限')) {
+                errorType = ErrorType.AUTH_ERROR;
+            } else if (errorMessage.includes('验证') || errorMessage.includes('必填') || errorMessage.includes('无效')) {
+                errorType = ErrorType.VALIDATION_ERROR;
+            }
+            
+            throw errorHandler.handle(
+                new AppError(errorMessage, errorType, {
+                    code: errorCode,
+                    details: {
+                        action: mergedConfig.action,
+                        response: result,
+                    },
+                }),
+                'AJAX Response'
+            );
         }
         
         return result;
         
     } catch (error) {
-        console.error('AJAX Error:', error);
-        throw error;
+        // 如果已经是AppError，直接抛出
+        if (error instanceof AppError) {
+            throw error;
+        }
+        
+        // 处理网络错误等
+        let errorType = ErrorType.UNKNOWN_ERROR;
+        let errorMessage = '请求失败';
+        
+        if (error instanceof TypeError && error.message.includes('fetch')) {
+            errorType = ErrorType.NETWORK_ERROR;
+            errorMessage = '网络连接失败，请检查网络';
+        } else if (error instanceof SyntaxError) {
+            errorType = ErrorType.SERVER_ERROR;
+            errorMessage = '服务器响应格式错误';
+        } else if (error instanceof Error) {
+            errorMessage = error.message;
+        }
+        
+        throw errorHandler.handle(
+            new AppError(errorMessage, errorType, {
+                details: {
+                    action: mergedConfig.action,
+                    originalError: error instanceof Error ? error.message : String(error),
+                },
+            }),
+            'AJAX Error'
+        );
     }
 }
 

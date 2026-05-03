@@ -21,6 +21,7 @@ define('SOLOCODER_ECOMMERCE_ASSETS_URI', SOLOCODER_ECOMMERCE_THEME_URI . '/asset
 /**
  * 加载必要的文件
  */
+require_once SOLOCODER_ECOMMERCE_THEME_DIR . '/inc/class-solocoder-ecommerce-security.php';
 require_once SOLOCODER_ECOMMERCE_THEME_DIR . '/inc/class-solocoder-ecommerce-setup.php';
 require_once SOLOCODER_ECOMMERCE_THEME_DIR . '/inc/class-solocoder-ecommerce-scripts.php';
 require_once SOLOCODER_ECOMMERCE_THEME_DIR . '/inc/class-solocoder-ecommerce-woocommerce.php';
@@ -33,6 +34,9 @@ require_once SOLOCODER_ECOMMERCE_THEME_DIR . '/inc/class-solocoder-ecommerce-aja
  * 初始化主题组件
  */
 function solocoder_ecommerce_init() {
+    // 初始化安全增强（必须第一个加载）
+    SoloCoder_Ecommerce_Security::get_instance();
+    
     // 初始化主题设置
     SoloCoder_Ecommerce_Setup::get_instance();
     
