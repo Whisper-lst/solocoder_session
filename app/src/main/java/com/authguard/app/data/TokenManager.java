@@ -345,42 +345,126 @@ public class TokenManager {
     }
 
     /**
+     * 安全比较两个字符串（处理null情况）
+     */
+    private boolean safeEquals(String s1, String s2) {
+        if (s1 == null && s2 == null) {
+            return true;
+        }
+        if (s1 == null || s2 == null) {
+            return false;
+        }
+        return s1.equals(s2);
+    }
+
+    /**
+     * 检查令牌是否有效
+     */
+    private boolean isValidToken(Token token) {
+        if (token == null) {
+            return false;
+        }
+        // 密钥是必需的
+        String secret = token.getSecret();
+        if (secret == null || secret.trim().isEmpty()) {
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * 检查两个令牌是否相同
+     * 比较 secret、issuer、accountName
+     */
+    private boolean areTokensEqual(Token t1, Token t2) {
+        if (t1 == null || t2 == null) {
+            return false;
+        }
+        // 密钥必须相同
+        if (!safeEquals(t1.getSecret(), t2.getSecret())) {
+            return false;
+        }
+        // 发行方必须相同
+        if (!safeEquals(t1.getIssuer(), t2.getIssuer())) {
+            return false;
+        }
+        // 账户名必须相同
+        if (!safeEquals(t1.getAccountName(), t2.getAccountName())) {
+            return false;
+        }
+        return true;
+    }
+
+    /**
      * 从JSON导入令牌
      * 用于恢复
      */
     public int importTokensFromJson(String json, boolean replaceExisting) {
+        // 参数验证
+        if (json == null || json.isEmpty()) {
+            Log.e(TAG, "导入令牌失败：JSON为null或空");
+            return -1;
+        }
+        
         try {
             Type listType = new TypeToken<List<Token>>() {}.getType();
             List<Token> importedTokens = gson.fromJson(json, listType);
             
-            if (importedTokens == null || importedTokens.isEmpty()) {
+            if (importedTokens == null) {
+                Log.e(TAG, "导入令牌失败：解析结果为null");
+                return -1;
+            }
+            
+            if (importedTokens.isEmpty()) {
+                Log.w(TAG, "导入的令牌列表为空");
                 return 0;
             }
 
+            // 过滤掉无效的令牌
+            List<Token> validTokens = new ArrayList<>();
+            for (Token token : importedTokens) {
+                if (isValidToken(token)) {
+                    validTokens.add(token);
+                } else {
+                    Log.w(TAG, "跳过无效的令牌");
+                }
+            }
+            
+            if (validTokens.isEmpty()) {
+                Log.w(TAG, "没有有效的令牌可导入");
+                return 0;
+            }
+
+            int importedCount = 0;
+            
             if (replaceExisting) {
-                cachedTokens = importedTokens;
+                cachedTokens = validTokens;
+                importedCount = validTokens.size();
             } else {
                 // 合并，避免重复
-                for (Token token : importedTokens) {
+                for (Token token : validTokens) {
                     boolean exists = false;
+                    // 检查现有令牌中是否有重复
                     for (Token existing : cachedTokens) {
-                        if (existing.getSecret().equals(token.getSecret()) &&
-                            existing.getIssuer().equals(token.getIssuer()) &&
-                            existing.getAccountName().equals(token.getAccountName())) {
+                        if (areTokensEqual(existing, token)) {
                             exists = true;
                             break;
                         }
                     }
                     if (!exists) {
-                        token.setOrder(cachedTokens.size());
-                        cachedTokens.add(token);
+                        // 确保token不为null（虽然前面已经检查过）
+                        if (token != null) {
+                            token.setOrder(cachedTokens.size());
+                            cachedTokens.add(token);
+                            importedCount++;
+                        }
                     }
                 }
             }
 
             reorderTokens();
             saveTokens();
-            return importedTokens.size();
+            return importedCount;
         } catch (Exception e) {
             Log.e(TAG, "导入令牌失败", e);
             return -1;

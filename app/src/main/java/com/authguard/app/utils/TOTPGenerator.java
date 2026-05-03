@@ -46,8 +46,31 @@ public class TOTPGenerator {
      */
     public String generateTOTP(String secret, long time, int timeStep, int digits, Algorithm algorithm) {
         try {
+            // 参数验证
+            if (secret == null || secret.isEmpty()) {
+                Log.e(TAG, "生成TOTP失败：密钥为null或空");
+                return null;
+            }
+            
+            // 验证并限制digits范围（1-9位）
+            if (digits < 1 || digits > DIGITS_POWER.length - 1) {
+                Log.w(TAG, "无效的位数: " + digits + "，使用默认6位");
+                digits = DEFAULT_DIGITS;
+            }
+            
+            // 验证timeStep为正数
+            if (timeStep <= 0) {
+                Log.w(TAG, "无效的时间步长: " + timeStep + "，使用默认30秒");
+                timeStep = DEFAULT_TIME_STEP;
+            }
+            
             // 计算时间计数器
-            long counter = time / TimeUnit.SECONDS.toMillis(timeStep);
+            long timeStepMillis = TimeUnit.SECONDS.toMillis(timeStep);
+            if (timeStepMillis <= 0) {
+                Log.e(TAG, "时间步长转换失败");
+                return null;
+            }
+            long counter = time / timeStepMillis;
             
             // 将计数器转换为字节数组（大端序）
             byte[] counterBytes = new byte[8];
@@ -58,16 +81,42 @@ public class TOTPGenerator {
             
             // 解码Base32密钥
             byte[] keyBytes = decodeBase32(secret);
+            if (keyBytes == null || keyBytes.length == 0) {
+                Log.e(TAG, "生成TOTP失败：密钥解码失败");
+                return null;
+            }
             
             // 生成HMAC
             byte[] hmacResult = generateHMAC(keyBytes, counterBytes, algorithm);
+            if (hmacResult == null) {
+                Log.e(TAG, "生成TOTP失败：HMAC生成失败");
+                return null;
+            }
+            
+            // 验证HMAC结果长度
+            // HMAC-SHA1 = 20字节, HMAC-SHA256 = 32字节, HMAC-SHA512 = 64字节
+            // 最小需要20字节（offset最多15，需要offset+4 = 19索引）
+            if (hmacResult.length < 20) {
+                Log.e(TAG, "生成TOTP失败：HMAC结果长度不足");
+                return null;
+            }
             
             // 提取动态令牌
             int offset = hmacResult[hmacResult.length - 1] & 0xF;
+            
+            // 验证offset范围：offset + 3 必须小于数组长度
+            if (offset < 0 || offset + 3 >= hmacResult.length) {
+                Log.e(TAG, "生成TOTP失败：offset越界，offset=" + offset + ", length=" + hmacResult.length);
+                return null;
+            }
+            
             int binary = ((hmacResult[offset] & 0x7F) << 24) |
                     ((hmacResult[offset + 1] & 0xFF) << 16) |
                     ((hmacResult[offset + 2] & 0xFF) << 8) |
                     (hmacResult[offset + 3] & 0xFF);
+            
+            // 确保binary为正数（虽然上面已经用了0x7F）
+            binary = binary & 0x7FFFFFFF;
             
             int otp = binary % DIGITS_POWER[digits];
             
@@ -82,37 +131,74 @@ public class TOTPGenerator {
     /**
      * 生成HMAC
      */
-    private byte[] generateHMAC(byte[] key, byte[] data, Algorithm algorithm) 
-            throws NoSuchAlgorithmException, InvalidKeyException {
-        String algorithmName;
-        switch (algorithm) {
-            case SHA256:
-                algorithmName = HMAC_SHA256;
-                break;
-            case SHA512:
-                algorithmName = HMAC_SHA512;
-                break;
-            case SHA1:
-            default:
-                algorithmName = HMAC_SHA1;
-                break;
+    private byte[] generateHMAC(byte[] key, byte[] data, Algorithm algorithm) {
+        // 参数验证
+        if (key == null || key.length == 0) {
+            Log.e(TAG, "生成HMAC失败：密钥为null或空");
+            return null;
+        }
+        if (data == null || data.length == 0) {
+            Log.e(TAG, "生成HMAC失败：数据为null或空");
+            return null;
+        }
+        if (algorithm == null) {
+            Log.e(TAG, "生成HMAC失败：算法为null");
+            return null;
         }
         
-        Mac mac = Mac.getInstance(algorithmName);
-        SecretKeySpec keySpec = new SecretKeySpec(key, "RAW");
-        mac.init(keySpec);
-        return mac.doFinal(data);
+        try {
+            String algorithmName;
+            switch (algorithm) {
+                case SHA256:
+                    algorithmName = HMAC_SHA256;
+                    break;
+                case SHA512:
+                    algorithmName = HMAC_SHA512;
+                    break;
+                case SHA1:
+                default:
+                    algorithmName = HMAC_SHA1;
+                    break;
+            }
+            
+            Mac mac = Mac.getInstance(algorithmName);
+            SecretKeySpec keySpec = new SecretKeySpec(key, "RAW");
+            mac.init(keySpec);
+            return mac.doFinal(data);
+        } catch (NoSuchAlgorithmException | InvalidKeyException | IllegalStateException e) {
+            Log.e(TAG, "生成HMAC失败", e);
+            return null;
+        }
     }
 
     /**
      * 解码Base32字符串
      */
     private byte[] decodeBase32(String base32) {
+        // 参数验证
+        if (base32 == null || base32.isEmpty()) {
+            Log.e(TAG, "Base32解码失败：输入为null或空");
+            return null;
+        }
+        
         String base32Chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
         base32 = base32.toUpperCase().replaceAll("[^A-Z2-7]", "");
         
+        // 验证清理后的字符串
+        if (base32.isEmpty()) {
+            Log.e(TAG, "Base32解码失败：清理后为空");
+            return null;
+        }
+        
+        // 计算字节数，确保非负
         int numBytes = (base32.length() * 5) / 8;
+        if (numBytes <= 0) {
+            Log.e(TAG, "Base32解码失败：计算出的字节数无效");
+            return null;
+        }
+        
         byte[] result = new byte[numBytes];
+        int bytesWritten = 0; // 用于跟踪已写入的字节数，替代反向索引
         
         int currentByte = 0;
         int bitsRemaining = 8;
@@ -131,15 +217,23 @@ public class TOTPGenerator {
             } else {
                 mask = val >> (5 - bitsRemaining);
                 currentByte = currentByte | mask;
-                result[result.length - numBytes] = (byte) currentByte;
-                numBytes--;
+                
+                // 检查索引是否有效
+                if (bytesWritten >= result.length) {
+                    Log.e(TAG, "Base32解码：索引越界，跳过写入");
+                    break;
+                }
+                
+                result[bytesWritten] = (byte) currentByte;
+                bytesWritten++;
                 currentByte = (val << (3 + bitsRemaining)) & 0xFF;
                 bitsRemaining += 3;
             }
         }
         
-        if (numBytes != result.length) {
-            result[result.length - numBytes] = (byte) currentByte;
+        // 处理剩余的位
+        if (bitsRemaining < 8 && bytesWritten < result.length) {
+            result[bytesWritten] = (byte) currentByte;
         }
         
         return result;
