@@ -4,7 +4,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, and_, or_, desc
 from app.models.dashboard import Dashboard, Widget
 from app.core.database import get_redis
+from app.services.query_service import QueryService
+from app.models.schemas import SQLQuery
 import json
+import logging
+
+logger = logging.getLogger(__name__)
 
 class DashboardService:
     """仪表盘服务类，负责仪表盘和组件的管理"""
@@ -12,6 +17,7 @@ class DashboardService:
     def __init__(self, db: AsyncSession):
         self.db = db
         self.redis = get_redis()
+        self.query_service = QueryService(db)
     
     async def create_dashboard(self, name: str, description: Optional[str] = None, 
                                 layout: Optional[List[Dict]] = None, 
@@ -30,6 +36,7 @@ class DashboardService:
         await self.db.commit()
         await self.db.refresh(dashboard)
         
+        logger.info(f"创建仪表盘: {name} (ID: {dashboard.id})")
         return dashboard
     
     async def get_dashboard_by_id(self, dashboard_id: int) -> Optional[Dashboard]:
@@ -64,7 +71,6 @@ class DashboardService:
         if not dashboard:
             return None
         
-        # 如果设置为默认，先取消其他仪表盘的默认状态
         if is_default == 1:
             await self._clear_default_dashboards()
         
@@ -84,6 +90,7 @@ class DashboardService:
         await self.db.commit()
         await self.db.refresh(dashboard)
         
+        logger.info(f"更新仪表盘: {dashboard.name} (ID: {dashboard_id})")
         return dashboard
     
     async def _clear_default_dashboards(self):
@@ -104,7 +111,8 @@ class DashboardService:
         if not dashboard:
             return False
         
-        # 同时删除关联的组件
+        dashboard_name = dashboard.name
+        
         await self.db.execute(
             Widget.__table__.delete().where(Widget.dashboard_id == dashboard_id)
         )
@@ -112,6 +120,7 @@ class DashboardService:
         await self.db.delete(dashboard)
         await self.db.commit()
         
+        logger.info(f"删除仪表盘: {dashboard_name} (ID: {dashboard_id})")
         return True
     
     async def create_widget(self, dashboard_id: int, widget_type: str, title: str,
@@ -135,6 +144,7 @@ class DashboardService:
         await self.db.commit()
         await self.db.refresh(widget)
         
+        logger.info(f"创建组件: {title} (类型: {widget_type}, ID: {widget.id})")
         return widget
     
     async def get_widget_by_id(self, widget_id: int) -> Optional[Widget]:
@@ -179,6 +189,7 @@ class DashboardService:
         await self.db.commit()
         await self.db.refresh(widget)
         
+        logger.info(f"更新组件: {widget.title} (ID: {widget_id})")
         return widget
     
     async def delete_widget(self, widget_id: int) -> bool:
@@ -187,9 +198,12 @@ class DashboardService:
         if not widget:
             return False
         
+        widget_title = widget.title
+        
         await self.db.delete(widget)
         await self.db.commit()
         
+        logger.info(f"删除组件: {widget_title} (ID: {widget_id})")
         return True
     
     async def get_dashboard_data(self, dashboard_id: int) -> Optional[Dict[str, Any]]:
@@ -206,134 +220,312 @@ class DashboardService:
         }
     
     async def execute_widget_query(self, widget_id: int) -> Optional[Dict[str, Any]]:
-        """执行组件的查询并返回结果"""
+        """执行组件的查询并返回结果 - 真实实现"""
         widget = await self.get_widget_by_id(widget_id)
         if not widget:
             return None
         
-        # 这里应该使用 query_service 执行查询
-        # 简化实现，返回模拟数据
-        
-        # 检查缓存
         cache_key = f"widget:cache:{widget_id}"
         if self.redis:
             cached = await self.redis.get(cache_key)
             if cached:
+                logger.debug(f"组件 {widget_id} 从缓存获取数据")
                 return json.loads(cached)
         
-        # 模拟查询结果
-        # 实际应该使用 query_service.execute_query()
-        result = {
-            "widget_id": widget_id,
-            "title": widget.title,
-            "type": widget.type,
-            "query": widget.query,
-            "config": widget.config,
-            "data": self._generate_mock_data(widget.type, widget.config)
-        }
+        if not widget.query:
+            logger.warning(f"组件 {widget_id} 没有配置查询")
+            return {
+                "widget_id": widget_id,
+                "title": widget.title,
+                "type": widget.type,
+                "query": None,
+                "config": widget.config,
+                "data": self._generate_default_data(widget.type, widget.config)
+            }
         
-        # 缓存结果（5分钟）
-        if self.redis:
-            await self.redis.setex(cache_key, 300, json.dumps(result, default=str))
-        
-        return result
+        try:
+            logger.info(f"执行组件 {widget_id} 查询: {widget.query[:100]}...")
+            
+            sql_query = SQLQuery(
+                query=widget.query,
+                parameters={},
+                limit=widget.config.get("limit", 1000),
+                timeout=widget.config.get("timeout", 30)
+            )
+            
+            query_result = await self.query_service.execute_query(sql_query)
+            
+            formatted_data = self._format_query_result(
+                query_result, 
+                widget.type, 
+                widget.config
+            )
+            
+            result = {
+                "widget_id": widget_id,
+                "title": widget.title,
+                "type": widget.type,
+                "query": widget.query,
+                "config": widget.config,
+                "data": formatted_data,
+                "metadata": {
+                    "execution_time": query_result.execution_time,
+                    "row_count": query_result.row_count,
+                    "columns": query_result.columns
+                }
+            }
+            
+            if self.redis:
+                cache_ttl = widget.config.get("cache_ttl", 300)
+                await self.redis.setex(cache_key, cache_ttl, json.dumps(result, default=str))
+            
+            logger.info(f"组件 {widget_id} 查询完成，返回 {query_result.row_count} 行数据")
+            return result
+            
+        except Exception as e:
+            logger.error(f"执行组件 {widget_id} 查询失败: {str(e)}", exc_info=True)
+            return {
+                "widget_id": widget_id,
+                "title": widget.title,
+                "type": widget.type,
+                "query": widget.query,
+                "config": widget.config,
+                "data": self._generate_default_data(widget.type, widget.config),
+                "error": str(e)
+            }
     
-    def _generate_mock_data(self, widget_type: str, config: Dict) -> Any:
-        """生成模拟数据"""
-        import random
+    def _format_query_result(self, query_result, widget_type: str, config: Dict) -> Any:
+        """根据组件类型格式化查询结果"""
+        if not query_result.rows:
+            return self._generate_default_data(widget_type, config)
+        
+        columns = query_result.columns
+        rows = query_result.rows
         
         if widget_type == "line_chart":
-            # 折线图数据
-            labels = ["1月", "2月", "3月", "4月", "5月", "6月"]
-            datasets = []
-            
-            series_count = config.get("series_count", 1)
-            for i in range(series_count):
-                data = [random.randint(10, 100) for _ in range(len(labels))]
-                datasets.append({
-                    "label": f"系列 {i + 1}",
-                    "data": data
-                })
-            
-            return {"labels": labels, "datasets": datasets}
+            return self._format_line_chart(columns, rows, config)
         
         elif widget_type == "bar_chart":
-            # 柱状图数据
-            labels = ["A", "B", "C", "D", "E"]
-            data = [random.randint(20, 80) for _ in range(len(labels))]
-            
-            return {"labels": labels, "data": data}
+            return self._format_bar_chart(columns, rows, config)
         
         elif widget_type == "pie_chart":
-            # 饼图数据
-            labels = ["日志", "指标", "追踪", "警报"]
-            data = [random.randint(10, 50) for _ in range(len(labels))]
-            
-            return {"labels": labels, "data": data}
+            return self._format_pie_chart(columns, rows, config)
         
         elif widget_type == "stat_card":
-            # 统计卡片数据
-            value = random.randint(100, 10000)
-            change = random.uniform(-20, 20)
-            
+            return self._format_stat_card(columns, rows, config)
+        
+        elif widget_type == "table":
+            return self._format_table(columns, rows, config)
+        
+        elif widget_type == "gauge":
+            return self._format_gauge(columns, rows, config)
+        
+        else:
             return {
-                "value": value,
-                "change": round(change, 2),
-                "change_type": "increase" if change >= 0 else "decrease"
+                "columns": columns,
+                "rows": rows
+            }
+    
+    def _format_line_chart(self, columns: List[str], rows: List[List], config: Dict) -> Dict:
+        """格式化为折线图数据"""
+        if not rows or len(rows) == 0:
+            return {"labels": [], "datasets": []}
+        
+        time_column = None
+        value_columns = []
+        
+        for i, col in enumerate(columns):
+            col_lower = col.lower()
+            if 'time' in col_lower or 'date' in col_lower or 'timestamp' in col_lower:
+                time_column = i
+            elif col_lower != 'id':
+                value_columns.append(i)
+        
+        if not value_columns:
+            value_columns = [1] if len(columns) > 1 else [0]
+        
+        labels = []
+        datasets = []
+        
+        for _ in value_columns:
+            datasets.append({"label": "", "data": []})
+        
+        for row in rows:
+            if time_column is not None and time_column < len(row):
+                labels.append(str(row[time_column]))
+            else:
+                labels.append(f"#{len(labels) + 1}")
+            
+            for idx, col_idx in enumerate(value_columns):
+                if col_idx < len(row):
+                    value = row[col_idx]
+                    try:
+                        datasets[idx]["data"].append(float(value) if value is not None else 0)
+                    except (ValueError, TypeError):
+                        datasets[idx]["data"].append(0)
+                    
+                    if not datasets[idx]["label"]:
+                        datasets[idx]["label"] = columns[col_idx]
+        
+        return {"labels": labels, "datasets": datasets}
+    
+    def _format_bar_chart(self, columns: List[str], rows: List[List], config: Dict) -> Dict:
+        """格式化为柱状图数据"""
+        if not rows or len(rows) == 0:
+            return {"labels": [], "data": []}
+        
+        label_column = 0
+        value_column = 1 if len(columns) > 1 else 0
+        
+        labels = []
+        data = []
+        
+        for row in rows:
+            if label_column < len(row):
+                labels.append(str(row[label_column]))
+            if value_column < len(row):
+                try:
+                    data.append(float(row[value_column]) if row[value_column] is not None else 0)
+                except (ValueError, TypeError):
+                    data.append(0)
+        
+        return {"labels": labels, "data": data}
+    
+    def _format_pie_chart(self, columns: List[str], rows: List[List], config: Dict) -> Dict:
+        """格式化为饼图数据"""
+        if not rows or len(rows) == 0:
+            return {"labels": [], "data": []}
+        
+        label_column = 0
+        value_column = 1 if len(columns) > 1 else 0
+        
+        labels = []
+        data = []
+        
+        for row in rows:
+            if label_column < len(row):
+                labels.append(str(row[label_column]))
+            if value_column < len(row):
+                try:
+                    data.append(float(row[value_column]) if row[value_column] is not None else 0)
+                except (ValueError, TypeError):
+                    data.append(0)
+        
+        return {"labels": labels, "data": data}
+    
+    def _format_stat_card(self, columns: List[str], rows: List[List], config: Dict) -> Dict:
+        """格式化为统计卡片数据"""
+        if not rows or len(rows) == 0:
+            return {
+                "value": 0,
+                "change": 0,
+                "change_type": "increase"
+            }
+        
+        first_row = rows[0]
+        value = 0
+        
+        if len(first_row) > 0:
+            try:
+                value = float(first_row[0]) if first_row[0] is not None else 0
+            except (ValueError, TypeError):
+                value = 0
+        
+        change = 0
+        change_type = "increase"
+        
+        if len(first_row) >= 2:
+            try:
+                change = float(first_row[1]) if first_row[1] is not None else 0
+                change_type = "increase" if change >= 0 else "decrease"
+            except (ValueError, TypeError):
+                pass
+        
+        return {
+            "value": int(value) if value == int(value) else value,
+            "change": round(change, 2),
+            "change_type": change_type
+        }
+    
+    def _format_table(self, columns: List[str], rows: List[List], config: Dict) -> Dict:
+        """格式化为表格数据"""
+        return {
+            "columns": columns,
+            "rows": rows
+        }
+    
+    def _format_gauge(self, columns: List[str], rows: List[List], config: Dict) -> Dict:
+        """格式化为仪表盘数据"""
+        value = 0
+        
+        if rows and len(rows) > 0:
+            first_row = rows[0]
+            if len(first_row) > 0:
+                try:
+                    value = float(first_row[0]) if first_row[0] is not None else 0
+                except (ValueError, TypeError):
+                    value = 0
+        
+        thresholds = config.get("thresholds", {"warning": 60, "critical": 80})
+        max_value = config.get("max", 100)
+        
+        status = "normal"
+        if value >= thresholds.get("critical", 80):
+            status = "critical"
+        elif value >= thresholds.get("warning", 60):
+            status = "warning"
+        
+        return {
+            "value": value,
+            "max": max_value,
+            "status": status,
+            "thresholds": thresholds
+        }
+    
+    def _generate_default_data(self, widget_type: str, config: Dict) -> Any:
+        """生成默认空数据"""
+        if widget_type == "line_chart":
+            return {"labels": [], "datasets": []}
+        
+        elif widget_type == "bar_chart":
+            return {"labels": [], "data": []}
+        
+        elif widget_type == "pie_chart":
+            return {"labels": [], "data": []}
+        
+        elif widget_type == "stat_card":
+            return {
+                "value": 0,
+                "change": 0,
+                "change_type": "increase"
             }
         
         elif widget_type == "table":
-            # 表格数据
-            columns = ["时间", "服务", "状态", "响应时间"]
-            rows = []
-            
-            for i in range(5):
-                rows.append([
-                    f"2024-01-{10 + i:02d} 10:{random.randint(0, 59):02d}",
-                    random.choice(["api-gateway", "user-service", "order-service", "payment-service"]),
-                    random.choice(["正常", "警告", "错误"]),
-                    f"{random.randint(10, 500)}ms"
-                ])
-            
-            return {"columns": columns, "rows": rows}
+            return {"columns": [], "rows": []}
         
         elif widget_type == "gauge":
-            # 仪表盘数据
-            value = random.randint(0, 100)
-            thresholds = config.get("thresholds", {"warning": 60, "critical": 80})
-            
-            status = "normal"
-            if value >= thresholds["critical"]:
-                status = "critical"
-            elif value >= thresholds["warning"]:
-                status = "warning"
-            
             return {
-                "value": value,
+                "value": 0,
                 "max": 100,
-                "status": status,
-                "thresholds": thresholds
+                "status": "normal",
+                "thresholds": {"warning": 60, "critical": 80}
             }
         
         else:
-            # 默认返回空数据
             return {}
     
     async def get_dashboard_stats(self) -> Dict[str, Any]:
         """获取仪表盘统计信息"""
-        # 统计仪表盘数量
         dashboard_count = await self.db.execute(
             select(func.count(Dashboard.id))
         )
         total_dashboards = dashboard_count.scalar() or 0
         
-        # 统计组件数量
         widget_count = await self.db.execute(
             select(func.count(Widget.id))
         )
         total_widgets = widget_count.scalar() or 0
         
-        # 获取默认仪表盘
         default_dashboard = await self.get_default_dashboard()
         
         return {
@@ -345,10 +537,8 @@ class DashboardService:
     
     async def create_default_dashboard(self) -> Dashboard:
         """创建默认仪表盘"""
-        # 清除现有默认仪表盘
         await self._clear_default_dashboards()
         
-        # 创建默认仪表盘
         dashboard = await self.create_dashboard(
             name="系统概览",
             description="系统默认仪表盘，展示关键监控指标",
@@ -357,7 +547,6 @@ class DashboardService:
             layout=[]
         )
         
-        # 添加默认组件
         default_widgets = [
             {
                 "type": "stat_card",
@@ -420,4 +609,5 @@ class DashboardService:
                 position=widget_data["position"]
             )
         
+        logger.info(f"创建默认仪表盘: 系统概览 (ID: {dashboard.id})")
         return dashboard

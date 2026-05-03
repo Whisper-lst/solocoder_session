@@ -3,11 +3,12 @@ from typing import List, Optional
 from fastapi import APIRouter, HTTPException, Query
 from app.models.schemas import SpanCreate, Span, TraceQuery
 from app.services.trace_service import TraceService
+from app.core.response import success_response
 
 router = APIRouter()
 trace_service = TraceService()
 
-@router.post("/", response_model=Span, status_code=201)
+@router.post("/", response_model=dict, status_code=201)
 async def create_span(span_data: SpanCreate):
     """创建单个追踪跨度
     
@@ -15,11 +16,15 @@ async def create_span(span_data: SpanCreate):
     """
     try:
         span = await trace_service.create_span(span_data)
-        return span
+        return success_response(
+            data=span.model_dump(),
+            message="跨度创建成功",
+            code=201
+        )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"创建跨度失败: {str(e)}")
 
-@router.post("/batch", response_model=List[Span], status_code=201)
+@router.post("/batch", response_model=dict, status_code=201)
 async def create_spans_batch(spans_data: List[SpanCreate]):
     """批量创建追踪跨度
     
@@ -27,7 +32,14 @@ async def create_spans_batch(spans_data: List[SpanCreate]):
     """
     try:
         spans = await trace_service.create_spans_batch(spans_data)
-        return spans
+        return success_response(
+            data={
+                "spans": [span.model_dump() for span in spans],
+                "count": len(spans)
+            },
+            message=f"批量创建 {len(spans)} 条跨度成功",
+            code=201
+        )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"批量创建跨度失败: {str(e)}")
 
@@ -48,7 +60,6 @@ async def get_traces(
     支持多种过滤条件的追踪查询接口。
     """
     try:
-        # 默认查询最近 1 小时
         if not start_time:
             start_time = datetime.utcnow() - timedelta(hours=1)
         if not end_time:
@@ -68,7 +79,6 @@ async def get_traces(
         
         result = await trace_service.query_traces(query)
         
-        # 转换为可序列化格式
         traces_serializable = []
         for trace in result["traces"]:
             trace_serializable = {
@@ -82,25 +92,24 @@ async def get_traces(
             }
             traces_serializable.append(trace_serializable)
         
-        return {
-            "success": True,
-            "data": {
+        return success_response(
+            data={
                 "traces": traces_serializable,
                 "total_count": result["total_count"],
                 "limit": result["limit"]
             }
-        }
+        )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"查询追踪失败: {str(e)}")
 
-@router.get("/span/{span_id}", response_model=Span)
+@router.get("/span/{span_id}", response_model=dict)
 async def get_span_by_id(span_id: str):
     """根据 ID 获取跨度详情"""
     try:
         span = await trace_service.get_span_by_id(span_id)
         if not span:
             raise HTTPException(status_code=404, detail="跨度不存在")
-        return span
+        return success_response(data=span.model_dump())
     except HTTPException:
         raise
     except Exception as e:
@@ -114,7 +123,6 @@ async def get_trace_by_id(trace_id: str):
         if not trace or len(trace["spans"]) == 0:
             raise HTTPException(status_code=404, detail="追踪不存在")
         
-        # 转换为可序列化格式
         trace_serializable = {
             "trace_id": trace["trace_id"],
             "start_time": trace["start_time"].isoformat() if trace["start_time"] else None,
@@ -125,10 +133,7 @@ async def get_trace_by_id(trace_id: str):
             "span_tree": trace["span_tree"]
         }
         
-        return {
-            "success": True,
-            "data": trace_serializable
-        }
+        return success_response(data=trace_serializable)
     except HTTPException:
         raise
     except Exception as e:
@@ -139,13 +144,12 @@ async def get_trace_services():
     """获取所有服务名称列表"""
     try:
         services = await trace_service.get_trace_services()
-        return {
-            "success": True,
-            "data": {
+        return success_response(
+            data={
                 "services": services,
                 "total": len(services)
             }
-        }
+        )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"获取服务列表失败: {str(e)}")
 
@@ -156,14 +160,13 @@ async def get_trace_operations(
     """获取所有操作名称列表"""
     try:
         operations = await trace_service.get_trace_operations(service)
-        return {
-            "success": True,
-            "data": {
+        return success_response(
+            data={
                 "operations": operations,
                 "total": len(operations),
                 "service_filter": service
             }
-        }
+        )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"获取操作列表失败: {str(e)}")
 
@@ -174,17 +177,13 @@ async def get_trace_stats(
 ):
     """获取追踪统计信息"""
     try:
-        # 默认查询最近 24 小时
         if not start_time:
             start_time = datetime.utcnow() - timedelta(hours=24)
         if not end_time:
             end_time = datetime.utcnow()
         
         stats = await trace_service.get_trace_stats(start_time, end_time)
-        return {
-            "success": True,
-            "data": stats
-        }
+        return success_response(data=stats)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"获取追踪统计失败: {str(e)}")
 
@@ -195,13 +194,13 @@ async def delete_trace(trace_id: str):
         deleted_count = await trace_service.delete_trace(trace_id)
         if deleted_count == 0:
             raise HTTPException(status_code=404, detail="追踪不存在")
-        return {
-            "success": True,
-            "data": {
+        return success_response(
+            data={
                 "trace_id": trace_id,
                 "deleted_spans": deleted_count
-            }
-        }
+            },
+            message=f"已删除 {deleted_count} 个跨度"
+        )
     except HTTPException:
         raise
     except Exception as e:
@@ -214,12 +213,12 @@ async def cleanup_old_traces(
     """清理超过保留期的旧追踪数据"""
     try:
         deleted_count = await trace_service.delete_old_traces(retention_days)
-        return {
-            "success": True,
-            "data": {
+        return success_response(
+            data={
                 "deleted_count": deleted_count,
                 "retention_days": retention_days
-            }
-        }
+            },
+            message=f"已清理 {deleted_count} 条旧追踪数据"
+        )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"清理旧追踪数据失败: {str(e)}")
