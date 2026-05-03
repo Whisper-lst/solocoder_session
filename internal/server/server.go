@@ -7,16 +7,19 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 	"zeus-iam/internal/auth"
 	"zeus-iam/internal/authorization"
 	"zeus-iam/internal/config"
 	"zeus-iam/internal/database"
+	"zeus-iam/internal/dynamiclog"
 	"zeus-iam/internal/middleware"
 	"zeus-iam/internal/user"
 
 	"github.com/gin-contrib/cors"
+	"github.com/gin-contrib/static"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
@@ -27,13 +30,15 @@ type Server struct {
 	router   *gin.Engine
 	httpSrv  *http.Server
 
-	userService        *user.Service
-	authService        *auth.JWTService
+	userService          *user.Service
+	authService          *auth.JWTService
 	authorizationService *authorization.Service
+	dynamicLogService    *dynamiclog.Service
 
 	userHandler        *user.Handler
 	authHandler        *auth.Handler
 	authorizationHandler *authorization.Handler
+	dynamicLogHandler   *dynamiclog.Handler
 }
 
 func New(cfg *config.Config) (*Server, error) {
@@ -44,6 +49,11 @@ func New(cfg *config.Config) (*Server, error) {
 
 	if err := database.AutoMigrate(db); err != nil {
 		return nil, fmt.Errorf("failed to migrate database: %w", err)
+	}
+
+	dynamicLogService := dynamiclog.NewService(db)
+	if err := dynamicLogService.Migrate(); err != nil {
+		return nil, fmt.Errorf("failed to migrate dynamic logs: %w", err)
 	}
 
 	if cfg.Server.Mode == "release" {
@@ -72,6 +82,7 @@ func New(cfg *config.Config) (*Server, error) {
 	userHandler := user.NewHandler(userService)
 	authHandler := auth.NewHandler(authService, userService, db, cfg)
 	authorizationHandler := authorization.NewHandler(authorizationService)
+	dynamicLogHandler := dynamiclog.NewHandler(dynamicLogService)
 
 	srv := &Server{
 		config:   cfg,
@@ -80,9 +91,11 @@ func New(cfg *config.Config) (*Server, error) {
 		userService:        userService,
 		authService:        authService,
 		authorizationService: authorizationService,
+		dynamicLogService:    dynamicLogService,
 		userHandler:        userHandler,
 		authHandler:        authHandler,
 		authorizationHandler: authorizationHandler,
+		dynamicLogHandler:   dynamicLogHandler,
 	}
 
 	srv.setupRoutes()
@@ -93,6 +106,36 @@ func New(cfg *config.Config) (*Server, error) {
 func (s *Server) setupRoutes() {
 	authMiddleware := middleware.AuthMiddleware(s.authService)
 	optionalAuthMiddleware := middleware.OptionalAuthMiddleware(s.authService)
+
+	webPath := getWebStaticPath()
+	if webPath != "" {
+		s.router.Use(static.Serve("/static", static.LocalFile(webPath, false)))
+
+		s.router.GET("/", func(c *gin.Context) {
+			indexPath := filepath.Join(webPath, "index.html")
+			if _, err := os.Stat(indexPath); err == nil {
+				c.File(indexPath)
+			} else {
+				c.JSON(http.StatusOK, gin.H{
+					"status":  "healthy",
+					"version": "1.0.0",
+					"service": "zeus-iam",
+					"message": "Zeus IAM API Server",
+				})
+			}
+		})
+
+		s.router.NoRoute(func(c *gin.Context) {
+			if c.Request.Method == "GET" {
+				indexPath := filepath.Join(webPath, "index.html")
+				if _, err := os.Stat(indexPath); err == nil {
+					c.File(indexPath)
+					return
+				}
+			}
+			c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
+		})
+	}
 
 	api := s.router.Group("/api/v1")
 	{
@@ -113,8 +156,38 @@ func (s *Server) setupRoutes() {
 			s.authorizationHandler.RegisterRoutes(authz, authMiddleware)
 		}
 
+		s.dynamicLogHandler.RegisterRoutes(api, authMiddleware)
+
 		_ = optionalAuthMiddleware
 	}
+}
+
+func getWebStaticPath() string {
+	execPath, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+
+	execDir := filepath.Dir(execPath)
+
+	candidates := []string{
+		filepath.Join(execDir, "web", "static"),
+		filepath.Join(execDir, "..", "web", "static"),
+		"./web/static",
+		"./solocoder_session/web/static",
+	}
+
+	for _, candidate := range candidates {
+		absPath, err := filepath.Abs(candidate)
+		if err != nil {
+			continue
+		}
+		if _, err := os.Stat(absPath); err == nil {
+			return absPath
+		}
+	}
+
+	return ""
 }
 
 func (s *Server) healthCheck(c *gin.Context) {
