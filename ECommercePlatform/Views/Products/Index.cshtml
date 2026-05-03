@@ -1,0 +1,216 @@
+@model ProductsListViewModel
+@using ECommercePlatform.Models
+@{
+    ViewData["Title"] = "Products";
+    var totalPages = (int)ViewData["TotalPages"]!;
+    var currentPage = (int)ViewData["CurrentPage"]!;
+    var totalCount = (int)ViewData["TotalCount"]!;
+    var currentSortBy = ViewData["CurrentSortBy"] as string;
+    var currentSearchTerm = ViewData["CurrentSearchTerm"] as string;
+    var store = ViewData["Store"] as Store;
+    var currencySymbol = store?.CurrencySymbol ?? "¥";
+}
+
+<div class="row">
+    <div class="col-md-3 mb-4">
+        <div class="card shadow-sm">
+            <div class="card-header bg-white">
+                <h5 class="card-title mb-0">Filter Products</h5>
+            </div>
+            <div class="card-body">
+                <form asp-controller="Products" asp-action="Index" method="get">
+                    <input type="hidden" name="page" value="1" />
+
+                    <div class="mb-3">
+                        <label class="form-label">Search</label>
+                        <input type="text" class="form-control" name="searchTerm" value="@currentSearchTerm" placeholder="Search products..." />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Sort By</label>
+                        <select class="form-select" name="sortBy" onchange="this.form.submit()">
+                            @{
+                                var isDefaultSelected = string.IsNullOrEmpty(currentSortBy);
+                                var isPriceAscSelected = currentSortBy == "price-asc";
+                                var isPriceDescSelected = currentSortBy == "price-desc";
+                                var isNameAscSelected = currentSortBy == "name-asc";
+                                var isNameDescSelected = currentSortBy == "name-desc";
+                                var isNewestSelected = currentSortBy == "newest";
+                            }
+                            <option value="" selected="@isDefaultSelected">Default</option>
+                            <option value="price-asc" selected="@isPriceAscSelected">Price: Low to High</option>
+                            <option value="price-desc" selected="@isPriceDescSelected">Price: High to Low</option>
+                            <option value="name-asc" selected="@isNameAscSelected">Name: A to Z</option>
+                            <option value="name-desc" selected="@isNameDescSelected">Name: Z to A</option>
+                            <option value="newest" selected="@isNewestSelected">Newest First</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="featured" value="true" id="featuredCheck" />
+                            <label class="form-check-label" for="featuredCheck">
+                                Featured Products Only
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="onSale" value="true" id="onSaleCheck" />
+                            <label class="form-check-label" for="onSaleCheck">
+                                On Sale Only
+                            </label>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100">Apply Filters</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-9">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1 class="h3 mb-0">Products</h1>
+            <span class="text-muted">@totalCount products found</span>
+        </div>
+
+        @if (Model.Products.Any())
+        {
+            <div class="row g-4 mb-4">
+                @foreach (var product in Model.Products)
+                {
+                    <div class="col-xl-4 col-lg-4 col-md-6">
+                        <div class="card h-100 shadow-sm">
+                            <div class="position-relative">
+                                @if (product.IsOnSale)
+                                {
+                                    <span class="badge bg-danger position-absolute top-0 end-0 m-2">Sale</span>
+                                }
+                                @if (product.IsFeatured)
+                                {
+                                    <span class="badge bg-warning text-dark position-absolute top-0 start-0 m-2">Featured</span>
+                                }
+                                <a asp-controller="Products" asp-action="Details" asp-route-slug="@product.Slug">
+                                    @if (!string.IsNullOrEmpty(product.ThumbnailUrl))
+                                    {
+                                        <img src="@product.ThumbnailUrl" class="card-img-top" alt="@product.Name" style="height: 200px; object-fit: cover;" />
+                                    }
+                                    else
+                                    {
+                                        <div class="card-img-top bg-light d-flex align-items-center justify-content-center" style="height: 200px;">
+                                            <span class="text-muted">No Image</span>
+                                        </div>
+                                    }
+                                </a>
+                            </div>
+                            <div class="card-body d-flex flex-column">
+                                <h5 class="card-title">
+                                    <a asp-controller="Products" asp-action="Details" asp-route-slug="@product.Slug" class="text-decoration-none text-dark">
+                                        @product.Name
+                                    </a>
+                                </h5>
+                                <p class="card-text small text-truncate" style="max-height: 40px; overflow: hidden;">@product.Description</p>
+                                <div class="mt-auto">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <div>
+                                            @if (product.IsOnSale)
+                                            {
+                                                <span class="h5 text-danger">@currencySymbol@product.CurrentPrice.ToString("F2")</span>
+                                                <span class="text-muted text-decoration-line-through ms-2 small">@currencySymbol@product.Price.ToString("F2")</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="h5">@currencySymbol@product.Price.ToString("F2")</span>
+                                            }
+                                        </div>
+                                    </div>
+                                    <form asp-controller="Cart" asp-action="AddToCart" method="post">
+                                        <input type="hidden" asp-for="@product.Id" name="productId" />
+                                        <input type="hidden" name="returnUrl" value="@Context.Request.Path + Context.Request.QueryString" />
+                                        <button type="submit" class="btn btn-primary btn-sm w-100">
+                                            <i class="bi bi-cart-plus"></i> Add to Cart
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+
+            @if (totalPages > 1)
+            {
+                <nav aria-label="Product navigation">
+                    <ul class="pagination justify-content-center">
+                        @if (currentPage > 1)
+                        {
+                            <li class="page-item">
+                                <a class="page-link" asp-all-route-data="@GetRouteData(currentPage - 1)" aria-label="Previous">
+                                    <span aria-hidden="true">&laquo;</span>
+                                </a>
+                            </li>
+                        }
+
+                        @for (int i = 1; i <= totalPages; i++)
+                        {
+                            if (i == currentPage)
+                            {
+                                <li class="page-item active"><span class="page-link">@i</span></li>
+                            }
+                            else if (i == 1 || i == totalPages || (i >= currentPage - 2 && i <= currentPage + 2))
+                            {
+                                <li class="page-item">
+                                    <a class="page-link" asp-all-route-data="@GetRouteData(i)">@i</a>
+                                </li>
+                            }
+                            else if (i == currentPage - 3 || i == currentPage + 3)
+                            {
+                                <li class="page-item disabled"><span class="page-link">...</span></li>
+                            }
+                        }
+
+                        @if (currentPage < totalPages)
+                        {
+                            <li class="page-item">
+                                <a class="page-link" asp-all-route-data="@GetRouteData(currentPage + 1)" aria-label="Next">
+                                    <span aria-hidden="true">&raquo;</span>
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                </nav>
+            }
+        }
+        else
+        {
+            <div class="text-center py-10">
+                <div class="mb-4">
+                    <i class="bi bi-search" style="font-size: 4rem; color: #ccc;"></i>
+                </div>
+                <h3>No Products Found</h3>
+                <p class="text-muted">Try adjusting your search or filter criteria.</p>
+            </div>
+        }
+    </div>
+</div>
+
+@functions {
+    private Dictionary<string, string?> GetRouteData(int page)
+    {
+        var routeData = new Dictionary<string, string?>();
+        var httpContext = ViewContext.HttpContext;
+
+        foreach (var query in httpContext.Request.Query)
+        {
+            if (query.Key != "page" && !string.IsNullOrEmpty(query.Value))
+            {
+                routeData[query.Key] = query.Value.ToString();
+            }
+        }
+
+        routeData["page"] = page.ToString();
+        return routeData;
+    }
+}
