@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AuthGuard</string>
+    <string name="welcome">欢迎使用 AuthGuard</string>
+    <string name="add_token">添加令牌</string>
+    <string name="edit_token">编辑令牌</string>
+    <string name="delete_token">删除令牌</string>
+    <string name="backup">备份</string>
+    <string name="restore">恢复</string>
+    <string name="settings">设置</string>
+    <string name="theme">主题</string>
+    <string name="icon">图标</string>
+    <string name="security">安全</string>
+    <string name="biometric_login">生物识别登录</string>
+    <string name="confirm_delete">确认删除此令牌？</string>
+    <string name="cancel">取消</string>
+    <string name="confirm">确认</string>
+    <string name="save">保存</string>
+    <string name="search">搜索</string>
+    <string name="no_tokens">暂无令牌</string>
+    <string name="copy_to_clipboard">已复制到剪贴板</string>
+    <string name="backup_success">备份成功</string>
+    <string name="restore_success">恢复成功</string>
+    <string name="encryption_key">加密密钥</string>
+    <string name="enter_encryption_key">请输入加密密钥</string>
+</resources>
