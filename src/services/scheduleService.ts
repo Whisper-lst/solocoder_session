@@ -209,7 +209,7 @@ export class ScheduleService {
 
   public generateShareLink(scheduleId: string): string {
     if (!this.userProfile) {
-      return `https://schedule-platform.com/schedule/${scheduleId}`;
+      return `https://schedule-platform.com/schedule/${encodeURIComponent(scheduleId)}`;
     }
     return createShareLink(this.userProfile.slug, scheduleId);
   }

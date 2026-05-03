@@ -98,7 +98,7 @@ export function isDateAvailable(date: string, excludedDates: string[]): boolean 
 }
 
 export function createShareLink(slug: string, scheduleId: string): string {
-  return `https://schedule-platform.com/${slug}/${scheduleId}`;
+  return `https://schedule-platform.com/${encodeURIComponent(slug)}/${encodeURIComponent(scheduleId)}`;
 }
 
 export function generateUniqueId(): string {
